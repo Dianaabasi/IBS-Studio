@@ -1,0 +1,90 @@
+"use client";
+
+import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { HelpCircle, ChevronDown } from "lucide-react";
+
+export function FaqSection() {
+  const faqs = [
+    {
+      q: "What makes the Inductive Bible Study method different from typical devotionals?",
+      a: "Typical devotionals often start with a human topic or feeling and look for Bible verses to support it (deductive). Inductive study reverses this: you start with the inspired text itself, carefully observing what it says and interpreting authorial intent before formulating personal application. This protects against taking verses out of context.",
+    },
+    {
+      q: "What is the SPACEPETS application framework?",
+      a: "SPACEPETS is an acclaimed 9-lens inductive checklist: Sin to confess, Promise to claim, Attitude to change, Command to obey, Example to follow, Prayer to pray, Error to avoid, Truth to believe, and Something to praise God for. It ensures your application is specific, actionable, and heart-transforming rather than vague.",
+    },
+    {
+      q: "Do I need to know Greek or Hebrew to use this?",
+      a: "Not at all. IBS Studio integrates original-language Strong's Concordance numbers, transliterations, and layman-friendly definitions directly into the reading mode. You simply tap or click any key term to see its original nuance, root meaning, and biblical frequency without needing prior language training.",
+    },
+    {
+      q: "How do I create an account and get started?",
+      a: "Registration is open and free. Simply sign up with your email and password or Google account to immediately start personal study projects, save Strong's lexicon word notes, and apply the SPACEPETS discipleship rubric to any chapter of Scripture.",
+    },
+    {
+      q: "What is the difference between Full Analysis and Step-by-Step Guided Study?",
+      a: "Full Analysis is like an enriched, scholarly study Bible writeup—ideal for sermon preparation, devotional reading, or quick reference. Step-by-Step guided study is an interactive wizard where you answer inductive questions yourself, receive grounded AI feedback on your answers, and save personal insights to your notebook.",
+    },
+  ];
+
+  const [openIndex, setOpenIndex] = useState<number | null>(0);
+
+  return (
+    <section className="py-14 sm:py-20 md:py-28 relative overflow-hidden w-full">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="text-center mb-10 sm:mb-14 space-y-3">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#C5A059]/10 border border-[#C5A059]/30 text-xs font-semibold text-[#E5C378]">
+            <HelpCircle className="w-3.5 h-3.5 text-[#C5A059]" />
+            <span>Common Questions</span>
+          </div>
+          <h2 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
+            Frequently Asked <span className="gold-text-gradient">Questions</span>
+          </h2>
+        </div>
+
+        <div className="space-y-3.5">
+          {faqs.map((faq, idx) => {
+            const isOpen = openIndex === idx;
+            return (
+              <div
+                key={faq.q}
+                className="rounded-2xl glass-panel bg-[#0F2042]/70 border border-[#1A2F5A] overflow-hidden transition-colors"
+              >
+                <button
+                  type="button"
+                  onClick={() => setOpenIndex(isOpen ? null : idx)}
+                  className="w-full p-5 text-left flex items-center justify-between gap-4 cursor-pointer hover:bg-white/5 transition-colors"
+                >
+                  <span className="text-sm sm:text-base font-semibold text-white">
+                    {faq.q}
+                  </span>
+                  <ChevronDown
+                    className={`w-5 h-5 text-[#C5A059] shrink-0 transition-transform duration-300 ${
+                      isOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                <AnimatePresence initial={false}>
+                  {isOpen && (
+                    <motion.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: "auto", opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.25 }}
+                    >
+                      <div className="px-5 pb-5 pt-1 text-xs sm:text-sm text-slate-300 leading-relaxed border-t border-[#1A2F5A]/40">
+                        {faq.a}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
