@@ -49,6 +49,15 @@ export function AuthModal({ isOpen, onClose, initialMode = "signin" }: AuthModal
     }
   }, [isOpen, initialMode]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, onClose]);
+
   const handleDemoQuickSignIn = () => {
     loginWithDemo(fullName || "Berean Student", email || "student@ibs-studio.org");
     setSuccessMessage("Signed in successfully as Demo User!");
@@ -94,9 +103,10 @@ export function AuthModal({ isOpen, onClose, initialMode = "signin" }: AuthModal
         onClose();
         router.push("/dashboard");
       }, 1000);
-    } catch (err: any) {
-      const code = err.code || "";
-      const msg = err.message || "";
+    } catch (err: unknown) {
+      const firebaseErr = err as { code?: string; message?: string };
+      const code = firebaseErr.code || "";
+      const msg = firebaseErr.message || "";
 
       if (code === "auth/configuration-not-found" || msg.includes("configuration-not-found")) {
         setIsConfigError(true);
@@ -134,12 +144,12 @@ export function AuthModal({ isOpen, onClose, initialMode = "signin" }: AuthModal
         onClose();
         router.push("/dashboard");
       }, 1000);
-    } catch (err: any) {
-      const code = err.code || "";
-      const msg = err.message || "";
+    } catch (err: unknown) {
+      const firebaseErr = err as { code?: string; message?: string };
+      const code = firebaseErr.code || "";
+      const msg = firebaseErr.message || "";
 
       if (code === "auth/popup-closed-by-user") {
-        // User voluntarily closed popup
         return;
       }
 
@@ -159,34 +169,39 @@ export function AuthModal({ isOpen, onClose, initialMode = "signin" }: AuthModal
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="auth-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+        >
           {/* Backdrop */}
           <motion.div
             initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            animate={{ opacity: 1, transition: { duration: 0.25, ease: "easeOut" } }}
+            exit={{ opacity: 0, transition: { duration: 0.15, ease: "easeOut" } }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/80 backdrop-blur-md"
+            className="fixed inset-0 bg-[#0F2042]/45 backdrop-blur-sm"
           />
 
           {/* Modal Card */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            transition={{ duration: 0.25, ease: "easeOut" }}
-            className="liquid-glass relative w-full max-w-md max-h-[92vh] overflow-y-auto rounded-3xl bg-[#0A192F]/95 border border-[#C5A059]/30 p-5 sm:p-8 shadow-2xl z-10 text-white"
+            initial={{ opacity: 0, scale: 0.98, y: 8 }}
+            animate={{ opacity: 1, scale: 1, y: 0, transition: { duration: 0.35, ease: "easeOut" } }}
+            exit={{ opacity: 0, scale: 0.99, y: -12, transition: { duration: 0.15, ease: "easeOut" } }}
+            className="relative w-full max-w-md max-h-[92vh] overflow-y-auto overscroll-contain rounded-3xl surface-elevated bg-white border border-black/10 p-6 sm:p-8 z-10 text-[#161B26]"
           >
             {/* Close Button */}
             <button
+              type="button"
               onClick={onClose}
-              className="absolute top-5 right-5 text-slate-400 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
-              aria-label="Close"
+              className="absolute top-5 right-5 text-[#64748B] hover:text-[#0F2042] p-1.5 rounded-lg hover:bg-[#F3EFE6] transition-colors duration-150 cursor-pointer"
+              aria-label="Close authentication modal"
             >
               <X className="w-5 h-5" />
             </button>
 
-            {/* Header: Logo & Branding */}
+            {/* Header */}
             <div className="flex flex-col items-center text-center mb-6">
               <div className="relative w-12 h-12 shrink-0 mb-3">
                 <Image
@@ -196,18 +211,18 @@ export function AuthModal({ isOpen, onClose, initialMode = "signin" }: AuthModal
                   className="object-contain"
                 />
               </div>
-              <h3 className="text-2xl font-bold tracking-tight text-white">
+              <h3 id="auth-modal-title" className="text-2xl font-bold tracking-tight text-[#0F2042]">
                 {mode === "signin" ? "Welcome Back" : "Create Your Account"}
               </h3>
-              <p className="text-xs text-slate-400 mt-1 max-w-xs">
+              <p className="text-xs text-[#475569] mt-1 max-w-xs">
                 {mode === "signin"
                   ? "Sign in to access your personal inductive study notebooks & lexicons."
                   : "Begin in-depth biblical study with observation, interpretation & SPACEPETS."}
               </p>
             </div>
 
-            {/* Tab Switcher: Sign In vs Register */}
-            <div className="grid grid-cols-2 p-1 rounded-xl bg-[#050B14]/80 border border-[#1A2F5A] mb-6">
+            {/* Tab Switcher */}
+            <div className="grid grid-cols-2 p-1 rounded-xl bg-[#FAF7F2] border border-black/8 mb-6">
               <button
                 type="button"
                 onClick={() => {
@@ -216,15 +231,15 @@ export function AuthModal({ isOpen, onClose, initialMode = "signin" }: AuthModal
                   setIsConfigError(false);
                   setSuccessMessage(null);
                 }}
-                className={`relative py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                  mode === "signin" ? "text-[#0A192F]" : "text-slate-400 hover:text-white"
+                className={`relative py-2 text-xs font-semibold rounded-lg transition-colors duration-150 cursor-pointer ${
+                  mode === "signin" ? "text-white" : "text-[#475569] hover:text-[#0F2042]"
                 }`}
               >
                 {mode === "signin" && (
                   <motion.div
                     layoutId="auth-tab-pill"
-                    className="absolute inset-0 bg-gradient-to-r from-[#C5A059] to-[#D4AF37] rounded-lg shadow-sm"
-                    transition={{ type: "spring", stiffness: 400, damping: 30 }}
+                    className="absolute inset-0 bg-[#0F2042] rounded-lg shadow-xs"
+                    transition={{ type: "spring", duration: 0.4, bounce: 0 }}
                   />
                 )}
                 <span className="relative z-10">Sign In</span>
@@ -238,15 +253,15 @@ export function AuthModal({ isOpen, onClose, initialMode = "signin" }: AuthModal
                   setIsConfigError(false);
                   setSuccessMessage(null);
                 }}
-                className={`relative py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
-                  mode === "register" ? "text-[#0A192F]" : "text-slate-400 hover:text-white"
+                className={`relative py-2 text-xs font-semibold rounded-lg transition-colors duration-150 cursor-pointer ${
+                  mode === "register" ? "text-white" : "text-[#475569] hover:text-[#0F2042]"
                 }`}
               >
                 {mode === "register" && (
                   <motion.div
                     layoutId="auth-tab-pill"
-                    className="absolute inset-0 bg-gradient-to-r from-[#C5A059] to-[#D4AF37] rounded-lg shadow-sm"
-                    transition={{ type: "spring", stiffness: 400, damping: 30 }}
+                    className="absolute inset-0 bg-[#0F2042] rounded-lg shadow-xs"
+                    transition={{ type: "spring", duration: 0.4, bounce: 0 }}
                   />
                 )}
                 <span className="relative z-10">Create Account</span>
@@ -255,21 +270,17 @@ export function AuthModal({ isOpen, onClose, initialMode = "signin" }: AuthModal
 
             {/* Configuration Not Found Alert Box */}
             {isConfigError && (
-              <motion.div
-                initial={{ opacity: 0, y: -5 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="mb-5 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/40 text-amber-200 text-xs space-y-2.5"
-              >
-                <div className="flex items-center gap-2 font-bold text-amber-300">
-                  <AlertCircle className="w-4 h-4 shrink-0 text-amber-400" />
+              <div className="mb-5 p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 text-xs space-y-2.5">
+                <div className="flex items-center gap-2 font-bold text-amber-900">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-amber-700" />
                   <span>Firebase Console Setup Required</span>
                 </div>
-                <p className="leading-relaxed text-slate-300">
+                <p className="leading-relaxed text-[#475569]">
                   Firebase Authentication has not been enabled in your Firebase project yet.
                 </p>
-                <div className="bg-[#050B14]/70 p-2.5 rounded-xl border border-amber-500/20 text-[11px] space-y-1 text-slate-300">
-                  <p className="font-semibold text-white">How to enable in 1 minute:</p>
-                  <ol className="list-decimal list-inside space-y-0.5 text-slate-300">
+                <div className="bg-white p-2.5 rounded-xl border border-amber-200 text-[11px] space-y-1 text-[#475569]">
+                  <p className="font-semibold text-[#0F2042]">How to enable in 1 minute:</p>
+                  <ol className="list-decimal list-inside space-y-0.5">
                     <li>Open Firebase Console &rarr; <strong>Authentication</strong></li>
                     <li>Click <strong>&quot;Get Started&quot;</strong></li>
                     <li>In <strong>Sign-in method</strong>, enable <strong>Email/Password</strong> (and Google)</li>
@@ -278,7 +289,7 @@ export function AuthModal({ isOpen, onClose, initialMode = "signin" }: AuthModal
                     href="https://console.firebase.google.com/project/ibs-studio/authentication"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[#F3E5AB] hover:underline font-semibold mt-1.5"
+                    className="inline-flex items-center gap-1 text-[#855E1B] hover:underline font-semibold mt-1.5"
                   >
                     <span>Open Firebase Console</span>
                     <ExternalLink className="w-3 h-3" />
@@ -287,102 +298,100 @@ export function AuthModal({ isOpen, onClose, initialMode = "signin" }: AuthModal
                 <button
                   type="button"
                   onClick={handleDemoQuickSignIn}
-                  className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-[#C5A059] to-[#D4AF37] text-[#0A192F] font-bold text-xs flex items-center justify-center gap-1.5 shadow-md hover:brightness-110 cursor-pointer"
+                  className="w-full py-2 px-3 rounded-xl bg-[#0F2042] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm hover:bg-[#1A2F5A] active:scale-[0.96] transition-[background-color,transform] duration-150 cursor-pointer"
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <Sparkles className="w-3.5 h-3.5 text-[#F3E5AB]" />
                   <span>Continue in Instant Demo Mode</span>
                 </button>
-              </motion.div>
+              </div>
             )}
 
             {/* General Error Notification */}
             {error && !isConfigError && (
-              <motion.div
-                initial={{ opacity: 0, y: -5 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-start gap-2"
-              >
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-400" />
+              <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
                 <span>{error}</span>
-              </motion.div>
+              </div>
             )}
 
             {/* Success Notification */}
             {successMessage && (
-              <motion.div
-                initial={{ opacity: 0, y: -5 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="mb-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs flex items-start gap-2"
-              >
-                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
+              <div className="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
                 <span>{successMessage}</span>
-              </motion.div>
+              </div>
             )}
 
             {/* Auth Form */}
             <form onSubmit={handleSubmit} className="space-y-3.5">
               {mode === "register" && (
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">
+                  <label htmlFor="auth-fullname" className="block text-xs font-medium text-[#475569] mb-1">
                     Full Name
                   </label>
                   <div className="relative">
-                    <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                    <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#64748B]" />
                     <input
+                      id="auth-fullname"
                       type="text"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       placeholder="e.g. Johnathan Edwards"
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#050B14]/80 border border-[#1A2F5A] focus:border-[#C5A059] focus:outline-none text-white text-sm placeholder:text-slate-500 transition-colors"
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#FAF7F2] border border-black/15 focus:border-[#0F2042] focus:outline-none text-[#161B26] text-sm placeholder:text-[#64748B] transition-colors"
                     />
                   </div>
                 </div>
               )}
 
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">
+                <label htmlFor="auth-email" className="block text-xs font-medium text-[#475569] mb-1">
                   Email Address
                 </label>
                 <div className="relative">
-                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#64748B]" />
                   <input
+                    id="auth-email"
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="name@example.com"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#050B14]/80 border border-[#1A2F5A] focus:border-[#C5A059] focus:outline-none text-white text-sm placeholder:text-slate-500 transition-colors"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#FAF7F2] border border-black/15 focus:border-[#0F2042] focus:outline-none text-[#161B26] text-sm placeholder:text-[#64748B] transition-colors"
                   />
                 </div>
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-medium text-slate-300">Password</label>
+                  <label htmlFor="auth-password" className="text-xs font-medium text-[#475569]">
+                    Password
+                  </label>
                   {mode === "signin" && (
                     <button
                       type="button"
                       onClick={() => setError("Password reset link will be sent to your email once configured.")}
-                      className="text-[11px] text-[#C5A059] hover:underline cursor-pointer"
+                      className="text-[11px] text-[#855E1B] hover:underline font-medium cursor-pointer"
                     >
                       Forgot?
                     </button>
                   )}
                 </div>
                 <div className="relative">
-                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#64748B]" />
                   <input
+                    id="auth-password"
                     type={showPassword ? "text" : "password"}
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-[#050B14]/80 border border-[#1A2F5A] focus:border-[#C5A059] focus:outline-none text-white text-sm placeholder:text-slate-500 transition-colors"
+                    className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-[#FAF7F2] border border-black/15 focus:border-[#0F2042] focus:outline-none text-[#161B26] text-sm placeholder:text-[#64748B] transition-colors"
                   />
                   <button
                     type="button"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 cursor-pointer"
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#0F2042] cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -391,18 +400,19 @@ export function AuthModal({ isOpen, onClose, initialMode = "signin" }: AuthModal
 
               {mode === "register" && (
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">
+                  <label htmlFor="auth-confirm-password" className="block text-xs font-medium text-[#475569] mb-1">
                     Confirm Password
                   </label>
                   <div className="relative">
-                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#64748B]" />
                     <input
+                      id="auth-confirm-password"
                       type={showPassword ? "text" : "password"}
                       required
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#050B14]/80 border border-[#1A2F5A] focus:border-[#C5A059] focus:outline-none text-white text-sm placeholder:text-slate-500 transition-colors"
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#FAF7F2] border border-black/15 focus:border-[#0F2042] focus:outline-none text-[#161B26] text-sm placeholder:text-[#64748B] transition-colors"
                     />
                   </div>
                 </div>
@@ -411,20 +421,20 @@ export function AuthModal({ isOpen, onClose, initialMode = "signin" }: AuthModal
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full mt-2 py-3 px-4 rounded-xl bg-gradient-to-r from-[#C5A059] via-[#D4AF37] to-[#E5C378] text-[#0A192F] font-bold text-sm shadow-lg shadow-[#C5A059]/20 hover:shadow-[#C5A059]/30 hover:scale-[1.01] active:scale-[0.99] transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
+                className="w-full mt-2 py-3 px-4 rounded-xl bg-[#0F2042] hover:bg-[#1A2F5A] text-white font-semibold text-sm shadow-sm transition-[background-color,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60 disabled:pointer-events-none"
               >
                 <span>{loading ? "Processing..." : mode === "signin" ? "Sign In" : "Create Account"}</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-4 h-4 text-[#F3E5AB]" />
               </button>
             </form>
 
             {/* Divider */}
             <div className="relative my-4">
               <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-slate-700/60" />
+                <div className="w-full border-t border-black/10" />
               </div>
               <div className="relative flex justify-center text-[10px] uppercase tracking-wider">
-                <span className="bg-[#0A192F] px-3 text-slate-400">or</span>
+                <span className="bg-white px-3 text-[#64748B] font-medium">or</span>
               </div>
             </div>
 
@@ -433,9 +443,9 @@ export function AuthModal({ isOpen, onClose, initialMode = "signin" }: AuthModal
               type="button"
               onClick={handleGoogleSignIn}
               disabled={loading}
-              className="w-full py-2.5 px-4 rounded-xl bg-white/5 hover:bg-white/10 text-white border border-slate-700/80 font-medium text-xs flex items-center justify-center gap-2.5 transition-all cursor-pointer mb-2.5"
+              className="w-full py-2.5 px-4 rounded-xl bg-[#FAF7F2] hover:bg-[#F3EFE6] text-[#161B26] border border-black/12 font-medium text-xs flex items-center justify-center gap-2.5 transition-[background-color,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer mb-2.5 disabled:opacity-60"
             >
-              <svg className="w-4 h-4" viewBox="0 0 24 24">
+              <svg aria-hidden="true" className="w-4 h-4" viewBox="0 0 24 24">
                 <path
                   fill="#4285F4"
                   d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -461,9 +471,9 @@ export function AuthModal({ isOpen, onClose, initialMode = "signin" }: AuthModal
               type="button"
               onClick={handleDemoQuickSignIn}
               disabled={loading}
-              className="w-full py-2 px-3 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 text-[#F3E5AB] border border-amber-500/30 font-medium text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+              className="w-full py-2.5 px-3 rounded-xl bg-[#FAF5E4] hover:bg-[#F3E5AB]/55 text-[#855E1B] border border-[#C5A059]/40 font-semibold text-xs flex items-center justify-center gap-1.5 transition-[background-color,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer disabled:opacity-60"
             >
-              <Sparkles className="w-3.5 h-3.5 text-[#C5A059]" />
+              <Sparkles className="w-3.5 h-3.5 text-[#9E7324]" />
               <span>Explore With Demo Account</span>
             </button>
           </motion.div>

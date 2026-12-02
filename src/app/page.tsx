@@ -24,63 +24,41 @@ export default function HomePage() {
     }
   }, [user, loading, router]);
 
-  // If user is logged in, show clean loading state while redirecting to /dashboard
   if (user) {
     return (
-      <div className="min-h-screen bg-[#050B14] flex flex-col items-center justify-center p-4">
-        <div className="w-8 h-8 border-2 border-[#C5A059] border-t-transparent rounded-full animate-spin" />
-        <span className="text-xs text-slate-400 mt-3 font-medium">Redirecting to Study Dashboard...</span>
+      <div className="min-h-screen bg-[#FAF7F2] flex flex-col items-center justify-center p-4">
+        <div className="w-8 h-8 border-2 border-[#9E7324] border-t-transparent rounded-full animate-spin" />
+        <span className="text-xs text-[#475569] mt-3 font-medium">
+          Redirecting to Study Dashboard...
+        </span>
       </div>
     );
   }
 
   return (
-    <main className="relative w-full min-h-[115vh] overflow-x-hidden flex flex-col items-center font-sans selection:bg-[#C5A059]/30 selection:text-white">
-      {/* Immersive Video Background */}
-      <video
-        autoPlay
-        loop
-        muted
-        playsInline
-        className="fixed inset-0 w-full h-full object-cover z-[0] pointer-events-none"
-        src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260429_114316_1c7889ad-2885-410e-b493-98119fee0ddb.mp4"
+    <div className="relative w-full min-h-screen bg-[#FAF7F2] text-[#161B26] overflow-x-hidden flex flex-col items-center font-sans">
+      {/* Subtle warm parchment ambient top glow */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 inset-x-0 h-[620px] bg-[radial-gradient(ellipse_75%_55%_at_50%_-10%,rgba(197,160,89,0.14),transparent)]"
       />
 
-      {/* Atmospheric Mesh & Dark Backdrop Overlay to maintain text contrast */}
-      <div className="fixed inset-0 bg-[#050B14]/80 backdrop-blur-[1.5px] z-[1] pointer-events-none ambient-mesh opacity-95" />
+      {/* Sticky Light Glass Navbar */}
+      <Navbar />
 
       {/* Main Content Layer */}
-      <div className="relative z-10 w-full flex flex-col items-center">
-        {/* Frosted Glass Floating Navbar */}
-        <Navbar />
-
-        {/* Hero Section with 3D Study Preview */}
+      <main id="main-content" className="relative z-10 w-full flex flex-col items-center">
         <HeroSection />
-
-        {/* The 3 Pillars of Inductive Study */}
         <PillarsSection />
-
-        {/* Interactive Sandbox: Philippians 1:3-6 */}
         <InteractiveStudyDemo />
-
-        {/* SPACEPETS Application Checklist Explorer */}
         <SpacepetsExplorer />
-
-        {/* Dual-Axis Genre & Literary Tone Showcase */}
         <GenreShowcase />
-
-        {/* How Inductive Study Works (1-2-3) */}
         <HowItWorks />
-
-        {/* Frequently Asked Questions */}
         <FaqSection />
-
-        {/* Call to Action Banner */}
         <CtaBanner />
+      </main>
 
-        {/* Liquid Glass Footer */}
-        <Footer />
-      </div>
-    </main>
+      <Footer />
+    </div>
   );
 }

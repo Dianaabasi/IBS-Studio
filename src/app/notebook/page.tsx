@@ -2,23 +2,18 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { AuthGuard } from "@/components/app/AuthGuard";
-import { AppHeader } from "@/components/app/AppHeader";
+import { AppLayout } from "@/components/app/AppLayout";
 import { useAuth } from "@/context/AuthContext";
 import { getLocalUserStudies, UserStudyNote } from "@/lib/storage/user-studies";
 import {
   BookmarkCheck,
   BookOpen,
-  Calendar,
   Clock,
   ArrowRight,
-  Sparkles,
   Search,
-  CheckCircle2,
   FileText,
   Printer,
   ChevronRight,
-  Trash2,
 } from "lucide-react";
 
 export default function NotebookPage() {
@@ -48,11 +43,8 @@ export default function NotebookPage() {
   };
 
   return (
-    <AuthGuard>
-      <div className="min-h-screen bg-[#050B14] text-slate-100 flex flex-col">
-        <AppHeader />
-
-        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8">
+    <AppLayout>
+      <div className="space-y-8 max-w-7xl mx-auto">
           {/* Notebook Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#1A2F5A]">
             <div>
@@ -137,7 +129,7 @@ export default function NotebookPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {filteredStudies.map((study) => {
                 const appliedSpacepets = Object.entries(study.spacepetsAnswers || {}).filter(
-                  ([_, val]) => val.applied
+                  ([, val]) => val.applied
                 );
                 return (
                   <div
@@ -220,8 +212,7 @@ export default function NotebookPage() {
               })}
             </div>
           )}
-        </main>
       </div>
-    </AuthGuard>
+    </AppLayout>
   );
 }

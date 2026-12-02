@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { HelpCircle, ChevronDown } from "lucide-react";
 
 export function FaqSection() {
@@ -31,14 +30,17 @@ export function FaqSection() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   return (
-    <section className="py-14 sm:py-20 md:py-28 relative overflow-hidden w-full">
+    <section
+      id="faq"
+      className="py-16 sm:py-24 relative overflow-hidden bg-[#F3EFE6]/60 border-y border-black/6 w-full"
+    >
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-10 sm:mb-14 space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#C5A059]/10 border border-[#C5A059]/30 text-xs font-semibold text-[#E5C378]">
-            <HelpCircle className="w-3.5 h-3.5 text-[#C5A059]" />
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAF5E4] border border-[#C5A059]/40 text-xs font-semibold text-[#855E1B]">
+            <HelpCircle className="w-3.5 h-3.5 text-[#9E7324]" />
             <span>Common Questions</span>
           </div>
-          <h2 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
+          <h2 className="text-2xl sm:text-4xl font-extrabold text-[#0F2042] tracking-tight">
             Frequently Asked <span className="gold-text-gradient">Questions</span>
           </h2>
         </div>
@@ -46,40 +48,42 @@ export function FaqSection() {
         <div className="space-y-3.5">
           {faqs.map((faq, idx) => {
             const isOpen = openIndex === idx;
+            const panelId = `faq-panel-${idx}`;
             return (
               <div
                 key={faq.q}
-                className="rounded-2xl glass-panel bg-[#0F2042]/70 border border-[#1A2F5A] overflow-hidden transition-colors"
+                className="rounded-2xl surface-card overflow-hidden"
               >
                 <button
                   type="button"
+                  aria-expanded={isOpen}
+                  aria-controls={panelId}
                   onClick={() => setOpenIndex(isOpen ? null : idx)}
-                  className="w-full p-5 text-left flex items-center justify-between gap-4 cursor-pointer hover:bg-white/5 transition-colors"
+                  className="w-full p-5 text-left flex items-center justify-between gap-4 cursor-pointer hover:bg-[#FAF7F2] transition-colors duration-150"
                 >
-                  <span className="text-sm sm:text-base font-semibold text-white">
+                  <span className="text-sm sm:text-base font-semibold text-[#0F2042]">
                     {faq.q}
                   </span>
                   <ChevronDown
-                    className={`w-5 h-5 text-[#C5A059] shrink-0 transition-transform duration-300 ${
+                    aria-hidden="true"
+                    className={`w-5 h-5 text-[#855E1B] shrink-0 transition-transform duration-200 ease-out ${
                       isOpen ? "rotate-180" : ""
                     }`}
                   />
                 </button>
 
-                <AnimatePresence initial={false}>
-                  {isOpen && (
-                    <motion.div
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: "auto", opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.25 }}
-                    >
-                      <div className="px-5 pb-5 pt-1 text-xs sm:text-sm text-slate-300 leading-relaxed border-t border-[#1A2F5A]/40">
-                        {faq.a}
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                <div
+                  id={panelId}
+                  className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
+                    isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+                  }`}
+                >
+                  <div className="overflow-hidden">
+                    <div className="px-5 pb-5 pt-2 text-xs sm:text-sm text-[#475569] leading-relaxed border-t border-black/6">
+                      {faq.a}
+                    </div>
+                  </div>
+                </div>
               </div>
             );
           })}

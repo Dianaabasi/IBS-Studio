@@ -133,8 +133,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const loginWithDemo = (
-    displayName: string = "Grace Berean",
-    email: string = "berean@ibs-studio.org"
+    displayName: string = "Diana-Abasi Ekpenyong",
+    email: string = "dianaabasiekpenyong@gmail.com"
   ) => {
     const demoUser: IbsUser = {
       uid: "demo-user-123",

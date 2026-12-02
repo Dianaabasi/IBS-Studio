@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { AuthProvider } from "@/context/AuthContext";
+import { LanguageProvider } from "@/context/LanguageContext";
+import { MotionProvider } from "@/components/app/MotionProvider";
 
 export const metadata: Metadata = {
   title: "IBS Studio — Inductive Bible Study Platform",
@@ -17,9 +19,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
-      <body className="min-h-screen bg-[#050B14] text-slate-100 antialiased selection:bg-[#C5A059]/30 selection:text-white">
-        <AuthProvider>{children}</AuthProvider>
+    <html lang="en">
+      <body className="min-h-screen bg-[#FAF7F2] text-[#161B26] antialiased selection:bg-[#C5A059]/25 selection:text-[#0F2042]">
+        <MotionProvider>
+          <AuthProvider>
+            <LanguageProvider>{children}</LanguageProvider>
+          </AuthProvider>
+        </MotionProvider>
       </body>
     </html>
   );

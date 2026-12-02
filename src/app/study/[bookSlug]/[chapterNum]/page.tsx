@@ -2,32 +2,24 @@
 
 import { useState, useEffect, use } from "react";
 import Link from "next/link";
-import { AuthGuard } from "@/components/app/AuthGuard";
-import { AppHeader } from "@/components/app/AppHeader";
+import { AppLayout } from "@/components/app/AppLayout";
 import { useAuth } from "@/context/AuthContext";
-import { PHILIPPIANS_1_DATA, StrongsLexiconItem, ScriptureVerse } from "@/lib/bible-data/philippians-1";
+import { PHILIPPIANS_1_DATA, StrongsLexiconItem } from "@/lib/bible-data/philippians-1";
 import { BOOKS_CATALOG, getBookBySlug } from "@/lib/bible-data/books-catalog";
 import { getStudyForChapter, saveUserStudy, UserStudyNote } from "@/lib/storage/user-studies";
 import { SPACEPETS_ITEMS } from "@/lib/demo-data/spacepets";
 import {
-  BookOpen,
   ArrowRight,
-  ArrowLeft,
   Sparkles,
   CheckCircle2,
-  Bookmark,
   Eye,
   Search,
   Tag,
   HelpCircle,
-  FileText,
   Save,
   Check,
-  ChevronRight,
-  Info,
   X,
   Compass,
-  History,
   Layers,
   Wand2,
 } from "lucide-react";
@@ -147,13 +139,11 @@ export default function StudyStudioPage({ params }: StudyPageProps) {
   };
 
   return (
-    <AuthGuard>
-      <div className="min-h-screen bg-[#050B14] text-slate-100 flex flex-col">
-        <AppHeader currentBookName={book.name} currentChapter={chapterNum} />
-
+    <AppLayout>
+      <div className="space-y-6 max-w-7xl mx-auto">
         {/* Top Control Bar: Mode Toggle, Quick Tools, Save */}
-        <div className="bg-[#0A192F]/80 border-b border-[#1A2F5A] px-4 sm:px-6 lg:px-8 py-3 sticky top-16 z-30 backdrop-blur-md">
-          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-[#0A192F]/90 border border-[#1A2F5A] rounded-2xl px-4 sm:px-6 py-3 sticky top-0 z-20 backdrop-blur-md shadow-lg">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             {/* Left: Study Mode Switcher */}
             <div className="flex items-center gap-2">
               <span className="text-xs font-semibold text-slate-400 hidden sm:inline">
@@ -226,19 +216,19 @@ export default function StudyStudioPage({ params }: StudyPageProps) {
               {/* Wizard Steps Stepper Bar */}
               <div className="p-3 sm:p-4 rounded-2xl glass-panel bg-[#0A192F]/80 border border-[#1A2F5A] overflow-x-auto">
                 <div className="flex items-center justify-between min-w-[540px] gap-2">
-                  {[
+                  {([
                     { stage: 1, title: "1. Read", desc: "Scripture Text" },
                     { stage: 2, title: "2. Observe", desc: "Facts & Structure" },
                     { stage: 3, title: "3. Interpret", desc: "Meaning & Strong's" },
                     { stage: 4, title: "4. Apply", desc: "SPACEPETS Grid" },
                     { stage: 5, title: "5. Review", desc: "AI Encouragement" },
-                  ].map((step) => {
+                  ] as const).map((step) => {
                     const isActive = wizardStage === step.stage;
                     const isDone = wizardStage > step.stage;
                     return (
                       <button
                         key={step.stage}
-                        onClick={() => setWizardStage(step.stage as any)}
+                        onClick={() => setWizardStage(step.stage)}
                         className={`flex-1 p-2 rounded-xl text-left transition-all cursor-pointer border ${
                           isActive
                             ? "bg-gradient-to-r from-[#0F2042] to-[#1A2F5A] border-[#C5A059] shadow-md shadow-[#C5A059]/10"
@@ -886,6 +876,6 @@ export default function StudyStudioPage({ params }: StudyPageProps) {
           </div>
         )}
       </div>
-    </AuthGuard>
+    </AppLayout>
   );
 }

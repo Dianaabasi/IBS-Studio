@@ -1,10 +1,23 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useRef, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
-import { LogIn, UserPlus, LogOut, Menu, X, User as UserIcon, BookOpen, Sparkles } from "lucide-react";
+import {
+  LogIn,
+  UserPlus,
+  LogOut,
+  Menu,
+  X,
+  User as UserIcon,
+  Sparkles,
+  ChevronDown,
+  Bookmark,
+  Library,
+  Compass,
+  HelpCircle,
+} from "lucide-react";
 import { AuthModal } from "@/components/auth/AuthModal";
 import { useAuth } from "@/context/AuthContext";
 
@@ -12,12 +25,20 @@ export function Navbar() {
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<"signin" | "register">("signin");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isExploreOpen, setIsExploreOpen] = useState(false);
+  const [isGetStartedOpen, setIsGetStartedOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const getStartedRef = useRef<HTMLDivElement>(null);
+  const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const getStartedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { user, logout } = useAuth();
 
   const openAuth = (mode: "signin" | "register") => {
     setAuthModalMode(mode);
     setIsAuthModalOpen(true);
     setIsMobileMenuOpen(false);
+    setIsExploreOpen(false);
+    setIsGetStartedOpen(false);
   };
 
   const handleSignOut = async () => {
@@ -29,21 +50,115 @@ export function Navbar() {
     }
   };
 
-  const navLinks = [
-    { href: "#method", label: "The Method" },
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsExploreOpen(false);
+        setIsGetStartedOpen(false);
+        setIsMobileMenuOpen(false);
+      }
+    };
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setIsExploreOpen(false);
+      }
+      if (getStartedRef.current && !getStartedRef.current.contains(e.target as Node)) {
+        setIsGetStartedOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("mousedown", handleClickOutside);
+      if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
+      if (getStartedTimeoutRef.current) clearTimeout(getStartedTimeoutRef.current);
+    };
+  }, []);
+
+  const openDropdown = () => {
+    if (closeTimeoutRef.current) {
+      clearTimeout(closeTimeoutRef.current);
+      closeTimeoutRef.current = null;
+    }
+    setIsExploreOpen(true);
+  };
+
+  const scheduleCloseDropdown = () => {
+    if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
+    closeTimeoutRef.current = setTimeout(() => {
+      setIsExploreOpen(false);
+    }, 120);
+  };
+
+  const openGetStarted = () => {
+    if (getStartedTimeoutRef.current) {
+      clearTimeout(getStartedTimeoutRef.current);
+      getStartedTimeoutRef.current = null;
+    }
+    setIsGetStartedOpen(true);
+  };
+
+  const scheduleCloseGetStarted = () => {
+    if (getStartedTimeoutRef.current) clearTimeout(getStartedTimeoutRef.current);
+    getStartedTimeoutRef.current = setTimeout(() => {
+      setIsGetStartedOpen(false);
+    }, 120);
+  };
+
+  const exploreItems = [
+    {
+      href: "#spacepets",
+      label: "SPACEPETS Checklist",
+      description: "9-point discipleship & application lens",
+      icon: Bookmark,
+    },
+    {
+      href: "#genres",
+      label: "Genre Classification",
+      description: "Read Scripture by literary form & tone",
+      icon: Library,
+    },
+    {
+      href: "#how-it-works",
+      label: "How It Works",
+      description: "From observation to personal notebook",
+      icon: Compass,
+    },
+    {
+      href: "#faq",
+      label: "Common Questions",
+      description: "Method, Strong's tools & study paths",
+      icon: HelpCircle,
+    },
+  ];
+
+  const allMobileLinks = [
+    { href: "#method", label: "The Method", badge: false },
     { href: "#demo", label: "Interactive Sandbox", badge: true },
-    { href: "#spacepets", label: "SPACEPETS" },
-    { href: "#genres", label: "Classification" },
-    { href: "#how-it-works", label: "How It Works" },
+    { href: "#spacepets", label: "SPACEPETS Checklist", badge: false },
+    { href: "#genres", label: "Genre Classification", badge: false },
+    { href: "#how-it-works", label: "How It Works", badge: false },
+    { href: "#faq", label: "FAQ", badge: false },
   ];
 
   return (
     <>
-      <header className="sticky top-0 z-50 w-full px-3 sm:px-8 py-2.5 sm:py-3 transition-all duration-300">
-        <div className="max-w-7xl mx-auto flex items-center justify-between rounded-2xl px-3.5 sm:px-6 py-2 sm:py-2.5 glass-panel bg-[#0F2042]/80 backdrop-blur-md border border-[#C5A059]/25 shadow-xl">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-[#0F2042] focus:text-white focus:text-xs focus:font-semibold focus:shadow-lg"
+      >
+        Skip to content
+      </a>
+
+      <header className="sticky top-0 z-50 w-full px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-4 rounded-2xl px-4 sm:px-6 py-2.5 glass-nav-light">
           {/* Logo & Brand */}
-          <Link href="/" className="flex items-center gap-2.5 sm:gap-3 group shrink-0">
-            <div className="relative w-8 h-8 sm:w-10 sm:h-10 shrink-0">
+          <Link
+            href="/"
+            className="flex items-center gap-2.5 sm:gap-3 group shrink-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F2042]"
+          >
+            <div className="relative w-8 h-8 sm:w-9 sm:h-9 shrink-0">
               <Image
                 src="/images/logo.png"
                 alt="IBS Studio Logo"
@@ -53,158 +168,277 @@ export function Navbar() {
               />
             </div>
             <div>
-              <span className="font-bold text-base sm:text-lg tracking-tight text-white group-hover:text-[#F3E5AB] transition-colors block leading-tight">
-                IBS <span className="text-[#C5A059] font-medium">STUDIO</span>
+              <span className="font-bold text-base sm:text-lg tracking-tight text-[#0F2042] group-hover:text-[#855E1B] transition-colors duration-150 block leading-tight">
+                IBS <span className="text-[#855E1B] font-semibold">STUDIO</span>
               </span>
-              <p className="text-[10px] sm:text-[11px] text-slate-400 font-sans leading-none hidden sm:block mt-0.5">
+              <p className="text-[11px] text-[#475569] font-sans leading-none hidden xl:block mt-0.5">
                 Inductive Bible Study Platform
               </p>
             </div>
           </Link>
 
-          {/* Desktop Navigation Links */}
-          <nav className="hidden lg:flex items-center gap-7 text-sm font-medium text-slate-300">
-            {navLinks.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                className="hover:text-[#E5C378] transition-colors flex items-center gap-1.5"
+          {/* Desktop Navigation: 3 Clean Items (3rd is Hover/Click Dropdown) */}
+          <nav
+            aria-label="Primary navigation"
+            className="hidden lg:flex items-center gap-8 text-sm font-medium text-[#475569]"
+          >
+            <a
+              href="#method"
+              className="hover:text-[#0F2042] transition-colors duration-150 rounded-md py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F2042]"
+            >
+              The Method
+            </a>
+
+            <a
+              href="#demo"
+              className="hover:text-[#0F2042] transition-colors duration-150 flex items-center gap-1.5 rounded-md py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F2042]"
+            >
+              <span>Interactive Sandbox</span>
+              <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-[#9E7324]" />
+            </a>
+
+            {/* Hover + Click Accessible Dropdown */}
+            <div
+              ref={dropdownRef}
+              className="relative"
+              onMouseEnter={openDropdown}
+              onMouseLeave={scheduleCloseDropdown}
+            >
+              <button
+                type="button"
+                aria-expanded={isExploreOpen}
+                aria-haspopup="true"
+                onClick={() => setIsExploreOpen((prev) => !prev)}
+                className="hover:text-[#0F2042] transition-colors duration-150 flex items-center gap-1 rounded-md py-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F2042]"
               >
-                <span>{link.label}</span>
-                {link.badge && <span className="w-1.5 h-1.5 rounded-full bg-[#C5A059] animate-pulse" />}
-              </a>
-            ))}
+                <span>Explore</span>
+                <ChevronDown
+                  aria-hidden="true"
+                  className={`w-4 h-4 text-[#855E1B] transition-transform duration-150 ease-out ${
+                    isExploreOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              <AnimatePresence>
+                {isExploreOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                    animate={{
+                      opacity: 1,
+                      y: 0,
+                      scale: 1,
+                      transition: { duration: 0.25, ease: "easeOut" },
+                    }}
+                    exit={{
+                      opacity: 0,
+                      y: 4,
+                      scale: 0.97,
+                      transition: { duration: 0.15, ease: "easeOut" },
+                    }}
+                    style={{ transformOrigin: "top center" }}
+                    className="absolute left-1/2 -translate-x-1/2 top-full pt-2.5 w-72 z-50"
+                  >
+                    <div className="rounded-2xl surface-elevated bg-white border border-black/10 p-2 space-y-1">
+                      {exploreItems.map((item) => {
+                        const Icon = item.icon;
+                        return (
+                          <a
+                            key={item.href}
+                            href={item.href}
+                            onClick={() => setIsExploreOpen(false)}
+                            className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-[#FAF7F2] transition-colors duration-150 group"
+                          >
+                            <div className="w-8 h-8 rounded-lg bg-[#FAF5E4] border border-[#C5A059]/35 flex items-center justify-center text-[#855E1B] shrink-0 mt-0.5">
+                              <Icon className="w-4 h-4" />
+                            </div>
+                            <div>
+                              <span className="text-xs font-semibold text-[#0F2042] group-hover:text-[#855E1B] transition-colors block">
+                                {item.label}
+                              </span>
+                              <span className="text-[11px] text-[#475569] leading-snug block mt-0.5">
+                                {item.description}
+                              </span>
+                            </div>
+                          </a>
+                        );
+                      })}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           </nav>
 
-          {/* Actions: Desktop + Mobile Trigger */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          {/* Actions: Desktop + Mobile/Tablet Trigger */}
+          <div className="flex items-center gap-2 sm:gap-2.5">
             {user ? (
               <div className="hidden sm:flex items-center gap-2.5">
                 <Link
                   href="/dashboard"
-                  className="flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-xl bg-gradient-to-r from-[#C5A059] to-[#D4AF37] hover:brightness-110 text-[#0A192F] shadow-sm transition-all"
+                  className="flex items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-xl bg-[#0F2042] hover:bg-[#1A2F5A] text-white shadow-sm transition-[background-color,transform] duration-150 ease-out active:scale-[0.96]"
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <Sparkles className="w-3.5 h-3.5 text-[#F3E5AB]" />
                   <span>Dashboard</span>
                 </Link>
 
-                <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#1A2F5A]/60 border border-[#C5A059]/30">
-                  <div className="w-6 h-6 rounded-full bg-[#C5A059]/20 flex items-center justify-center text-[#F3E5AB] text-xs font-bold">
+                <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#F3EFE6] border border-black/8">
+                  <div className="w-6 h-6 rounded-full bg-[#0F2042] flex items-center justify-center text-[#F3E5AB] text-xs font-bold">
                     {user.displayName ? user.displayName.charAt(0).toUpperCase() : <UserIcon className="w-3.5 h-3.5" />}
                   </div>
-                  <span className="text-xs font-medium text-[#F3E5AB] max-w-[110px] truncate">
+                  <span className="text-xs font-medium text-[#161B26] max-w-[110px] truncate">
                     {user.displayName || user.email?.split("@")[0]}
                   </span>
                 </div>
 
                 <button
+                  type="button"
                   onClick={handleSignOut}
-                  className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-slate-700 transition-colors cursor-pointer"
+                  className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2.5 rounded-xl bg-white hover:bg-[#F3EFE6] text-[#475569] hover:text-[#161B26] border border-black/10 transition-[color,background-color,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   <span>Sign Out</span>
                 </button>
               </div>
             ) : (
-              <div className="hidden sm:flex items-center gap-2">
+              <div
+                ref={getStartedRef}
+                className="relative hidden sm:block"
+                onMouseEnter={openGetStarted}
+                onMouseLeave={scheduleCloseGetStarted}
+              >
                 <button
-                  onClick={() => openAuth("signin")}
-                  className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl text-slate-200 hover:text-white hover:bg-white/5 transition-all cursor-pointer"
+                  type="button"
+                  aria-expanded={isGetStartedOpen}
+                  aria-haspopup="true"
+                  onClick={() => setIsGetStartedOpen((prev) => !prev)}
+                  className="flex items-center gap-1.5 text-xs font-semibold ps-4 pe-3.5 py-2.5 rounded-xl bg-[#0F2042] hover:bg-[#1A2F5A] text-white shadow-sm transition-[background-color,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer"
                 >
-                  <LogIn className="w-3.5 h-3.5 text-[#C5A059]" />
-                  <span>Sign In</span>
+                  <span>Get Started</span>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={`w-3.5 h-3.5 text-[#F3E5AB] transition-transform duration-150 ease-out ${
+                      isGetStartedOpen ? "rotate-180" : ""
+                    }`}
+                  />
                 </button>
 
-                <button
-                  onClick={() => openAuth("register")}
-                  className="flex items-center gap-1.5 text-xs font-semibold px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#C5A059] to-[#D4AF37] hover:from-[#D4AF37] hover:to-[#E5C378] text-[#0A192F] shadow-lg shadow-[#C5A059]/20 hover:shadow-[#C5A059]/30 transition-all cursor-pointer font-sans"
-                >
-                  <UserPlus className="w-3.5 h-3.5" />
-                  <span>Create Account</span>
-                </button>
+                <AnimatePresence>
+                  {isGetStartedOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                      animate={{
+                        opacity: 1,
+                        y: 0,
+                        scale: 1,
+                        transition: { duration: 0.25, ease: "easeOut" },
+                      }}
+                      exit={{
+                        opacity: 0,
+                        y: 4,
+                        scale: 0.97,
+                        transition: { duration: 0.15, ease: "easeOut" },
+                      }}
+                      style={{ transformOrigin: "top right" }}
+                      className="absolute right-0 top-full pt-2 w-52 z-50"
+                    >
+                      <div className="rounded-2xl surface-elevated bg-white border border-black/10 p-1.5 space-y-1">
+                        <button
+                          type="button"
+                          onClick={() => openAuth("signin")}
+                          className="w-full min-h-[40px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#161B26] hover:bg-[#FAF7F2] transition-colors duration-150 cursor-pointer text-left"
+                        >
+                          <LogIn className="w-4 h-4 text-[#855E1B]" />
+                          <span>Sign In</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openAuth("register")}
+                          className="w-full min-h-[40px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#0F2042] bg-[#FAF5E4] hover:bg-[#F3E5AB]/60 transition-colors duration-150 cursor-pointer text-left"
+                        >
+                          <UserPlus className="w-4 h-4 text-[#855E1B]" />
+                          <span>Create Account</span>
+                        </button>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
             )}
 
-            {/* Mobile Quick Sign In Button (visible on tiny screens when not logged in) */}
-            {!user && (
-              <button
-                onClick={() => openAuth("signin")}
-                className="sm:hidden text-xs font-semibold px-2.5 py-1.5 rounded-lg text-slate-200 hover:text-white bg-white/5 border border-white/10"
-              >
-                Sign In
-              </button>
-            )}
-
-            {/* Mobile Hamburger Menu Toggle */}
+            {/* Mobile / Tablet Hamburger Menu Toggle */}
             <button
+              type="button"
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="lg:hidden p-2 rounded-xl text-slate-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 transition-colors cursor-pointer"
-              aria-label="Toggle navigation menu"
+              aria-expanded={isMobileMenuOpen}
+              aria-controls="mobile-nav"
+              aria-label={isMobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+              className="lg:hidden min-w-[40px] min-h-[40px] p-2 rounded-xl text-[#161B26] bg-[#F3EFE6] hover:bg-[#EAE3D5] border border-black/8 transition-[background-color,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer flex items-center justify-center"
             >
-              {isMobileMenuOpen ? <X className="w-5 h-5 text-[#C5A059]" /> : <Menu className="w-5 h-5" />}
+              {isMobileMenuOpen ? <X className="w-5 h-5 text-[#855E1B]" /> : <Menu className="w-5 h-5" />}
             </button>
           </div>
         </div>
 
-        {/* Mobile Navigation Dropdown Drawer */}
+        {/* Mobile / Tablet Navigation Drawer */}
         <AnimatePresence>
           {isMobileMenuOpen && (
             <motion.div
-              initial={{ opacity: 0, y: -10, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -10, scale: 0.98 }}
-              transition={{ duration: 0.2 }}
-              className="lg:hidden mt-2 rounded-2xl glass-panel bg-[#0A192F]/95 border border-[#C5A059]/30 p-4 shadow-2xl backdrop-blur-xl"
+              id="mobile-nav"
+              initial={{ opacity: 0, y: -8, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1, transition: { duration: 0.25, ease: "easeOut" } }}
+              exit={{ opacity: 0, y: -8, scale: 0.97, transition: { duration: 0.15, ease: "easeOut" } }}
+              style={{ transformOrigin: "top right" }}
+              className="lg:hidden mt-2 max-w-7xl mx-auto rounded-2xl bg-white/95 border border-black/10 p-4 shadow-xl backdrop-blur-xl overscroll-contain max-h-[80vh] overflow-y-auto"
             >
-              {/* User Bar if logged in */}
               {user && (
                 <>
-                  <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#1A2F5A]">
+                  <div className="flex items-center justify-between pb-3 mb-3 border-b border-black/8">
                     <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-full bg-[#C5A059]/20 flex items-center justify-center text-[#F3E5AB] text-xs font-bold">
-                        {user.displayName ? user.displayName.charAt(0).toUpperCase() : <UserIcon className="w-3.5 h-3.5" />}
+                      <div className="w-8 h-8 rounded-full bg-[#0F2042] flex items-center justify-center text-[#F3E5AB] text-xs font-bold">
+                        {user.displayName ? user.displayName.charAt(0).toUpperCase() : <UserIcon className="w-4 h-4" />}
                       </div>
                       <div>
-                        <p className="text-xs font-semibold text-white truncate max-w-[160px]">
+                        <p className="text-xs font-semibold text-[#161B26] truncate max-w-[180px]">
                           {user.displayName || "Bible Student"}
                         </p>
-                        <p className="text-[10px] text-slate-400 truncate max-w-[160px]">{user.email}</p>
+                        <p className="text-[11px] text-[#475569] truncate max-w-[180px]">{user.email}</p>
                       </div>
                     </div>
                     <button
+                      type="button"
                       onClick={handleSignOut}
-                      className="text-xs text-rose-400 hover:text-rose-300 flex items-center gap-1 p-1.5 rounded-lg hover:bg-white/5"
+                      className="min-h-[44px] text-xs text-rose-700 hover:text-rose-800 flex items-center gap-1 px-2.5 rounded-lg hover:bg-rose-50 cursor-pointer"
                     >
                       <LogOut className="w-3.5 h-3.5" />
                       <span>Sign Out</span>
                     </button>
                   </div>
 
-                  <div className="pb-3 mb-3 border-b border-[#1A2F5A]">
+                  <div className="pb-3 mb-3 border-b border-black/8">
                     <Link
                       href="/dashboard"
                       onClick={() => setIsMobileMenuOpen(false)}
-                      className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-[#C5A059] to-[#D4AF37] text-[#0A192F] font-bold text-xs flex items-center justify-center gap-2 shadow-md"
+                      className="w-full min-h-[44px] py-2.5 px-3 rounded-xl bg-[#0F2042] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm"
                     >
-                      <Sparkles className="w-3.5 h-3.5" />
+                      <Sparkles className="w-3.5 h-3.5 text-[#F3E5AB]" />
                       <span>Open Study Dashboard</span>
                     </Link>
                   </div>
                 </>
               )}
 
-              {/* Navigation Links */}
-              <nav className="flex flex-col space-y-1">
-                {navLinks.map((link) => (
+              <nav aria-label="Mobile navigation" className="grid grid-cols-1 sm:grid-cols-2 gap-1">
+                {allMobileLinks.map((link) => (
                   <a
                     key={link.href}
                     href={link.href}
                     onClick={() => setIsMobileMenuOpen(false)}
-                    className="px-3 py-2.5 rounded-xl text-sm font-medium text-slate-200 hover:text-white hover:bg-white/5 flex items-center justify-between transition-colors"
+                    className="min-h-[44px] px-3.5 py-2.5 rounded-xl text-sm font-medium text-[#161B26] hover:bg-[#FAF7F2] flex items-center justify-between transition-colors duration-150"
                   >
                     <span>{link.label}</span>
                     {link.badge && (
-                      <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-[#C5A059]/20 text-[#F3E5AB]">
+                      <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-[#FAF5E4] text-[#855E1B] border border-[#C5A059]/35">
                         Interactive
                       </span>
                     )}
@@ -212,21 +446,22 @@ export function Navbar() {
                 ))}
               </nav>
 
-              {/* Mobile Auth Buttons (if not logged in) */}
               {!user && (
-                <div className="pt-3 mt-3 border-t border-[#1A2F5A] grid grid-cols-2 gap-2">
+                <div className="pt-3 mt-3 border-t border-black/8 grid grid-cols-2 gap-2.5">
                   <button
+                    type="button"
                     onClick={() => openAuth("signin")}
-                    className="w-full py-2.5 px-3 rounded-xl text-xs font-semibold text-slate-200 bg-white/5 hover:bg-white/10 border border-white/10 transition-colors flex items-center justify-center gap-1.5"
+                    className="w-full min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-semibold text-[#161B26] bg-[#F3EFE6] hover:bg-[#EAE3D5] border border-black/8 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    <LogIn className="w-3.5 h-3.5 text-[#C5A059]" />
+                    <LogIn className="w-3.5 h-3.5 text-[#855E1B]" />
                     <span>Sign In</span>
                   </button>
                   <button
+                    type="button"
                     onClick={() => openAuth("register")}
-                    className="w-full py-2.5 px-3 rounded-xl text-xs font-bold text-[#0A192F] bg-gradient-to-r from-[#C5A059] to-[#D4AF37] hover:from-[#D4AF37] hover:to-[#E5C378] transition-all flex items-center justify-center gap-1.5 shadow-md shadow-[#C5A059]/20"
+                    className="w-full min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold text-white bg-[#0F2042] hover:bg-[#1A2F5A] transition-colors flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
                   >
-                    <UserPlus className="w-3.5 h-3.5" />
+                    <UserPlus className="w-3.5 h-3.5 text-[#F3E5AB]" />
                     <span>Register</span>
                   </button>
                 </div>
@@ -236,7 +471,6 @@ export function Navbar() {
         </AnimatePresence>
       </header>
 
-      {/* Authentication Modal */}
       <AuthModal
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}

@@ -17,115 +17,102 @@
 
 @layer base {
   :root {
+    /* Core Light Parchment & Ink Tokens */
+    --bg-canvas: #FAF7F2;
+    --bg-surface: #FFFFFF;
+    --bg-subtle: #F3EFE6;
+    --bg-muted: #EAE3D5;
+
+    --ink-primary: #161B26;
+    --ink-secondary: #475569;
+    --ink-muted: #64748B;
+
+    /* Brand Navy & Burnished Gold */
     --navy-950: #050B14;
     --navy-900: #0A192F;
-    --navy-850: #0D1E3A;
     --navy-800: #0F2042;
     --navy-700: #1A2F5A;
-    --navy-600: #25427D;
-    
+
+    --gold-700: #855E1B;
+    --gold-600: #9E7324;
     --gold-500: #C5A059;
     --gold-400: #D4AF37;
-    --gold-300: #E5C378;
     --gold-200: #F3E5AB;
     --gold-100: #FAF5E4;
 
-    --parchment-bg: #FAF7F2;
-    --parchment-text: #2C2621;
+    /* Light-mode Elevation Shadows (better-ui 3-layer recipe) */
+    --shadow-border:
+      0px 0px 0px 1px oklch(0 0 0 / 0.06),
+      0px 1px 2px -1px oklch(0 0 0 / 0.06),
+      0px 2px 4px 0px oklch(0 0 0 / 0.04);
+    --shadow-border-hover:
+      0px 0px 0px 1px oklch(0 0 0 / 0.1),
+      0px 4px 10px -2px oklch(0 0 0 / 0.08),
+      0px 2px 4px 0px oklch(0 0 0 / 0.05);
+    --shadow-elevated:
+      0px 0px 0px 1px oklch(0 0 0 / 0.06),
+      0px 10px 30px -8px rgba(15, 32, 66, 0.12),
+      0px 4px 12px -2px rgba(15, 32, 66, 0.06);
   }
 
   html {
     scroll-behavior: smooth;
-    color-scheme: dark;
+    color-scheme: light;
   }
 
   body {
-    background-color: var(--navy-950);
-    color: #E2E8F0;
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
     font-family: var(--font-sans);
     overflow-x: hidden;
   }
 
   ::selection {
-    background-color: rgba(197, 160, 89, 0.35);
-    color: #FFFFFF;
+    background-color: rgba(197, 160, 89, 0.28);
+    color: #0F2042;
   }
 }
 
-/* The Liquid Glass Effect */
-.liquid-glass {
-  background: rgba(255, 255, 255, 0.01);
-  background-blend-mode: luminosity;
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-  border: none;
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.1);
-  position: relative;
-  overflow: hidden;
+/* Light Surface Elevation Cards */
+.surface-card {
+  background-color: var(--bg-surface);
+  border: 1px solid transparent;
+  box-shadow: var(--shadow-border);
 }
 
-.liquid-glass::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1.4px;
-  background: linear-gradient(180deg,
-    rgba(255, 255, 255, 0.45) 0%,
-    rgba(255, 255, 255, 0.15) 20%,
-    rgba(255, 255, 255, 0) 40%,
-    rgba(255, 255, 255, 0) 60%,
-    rgba(255, 255, 255, 0.15) 80%,
-    rgba(255, 255, 255, 0.45) 100%);
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
+.surface-card-hover {
+  transition-property: box-shadow, transform, border-color;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
 }
 
-/* Custom Glassmorphism & Visual Aesthetics */
-.glass-panel {
-  background: rgba(15, 32, 66, 0.65);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(197, 160, 89, 0.16);
+@media (hover: hover) {
+  .surface-card-hover:hover {
+    box-shadow: var(--shadow-border-hover);
+    transform: translateY(-2px);
+  }
 }
 
-.glass-panel-hover {
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+.surface-elevated {
+  background-color: var(--bg-surface);
+  border: 1px solid transparent;
+  box-shadow: var(--shadow-elevated);
 }
 
-.glass-panel-hover:hover {
-  border-color: rgba(197, 160, 89, 0.35);
-  box-shadow: 0 10px 30px -10px rgba(10, 25, 47, 0.8), 0 0 20px rgba(197, 160, 89, 0.12);
-  transform: translateY(-2px);
+/* Frosted Light Glass for Floating Navbar */
+.glass-nav-light {
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid oklch(0 0 0 / 0.08);
+  box-shadow: 0 8px 24px -8px rgba(15, 32, 66, 0.08);
 }
 
-.gold-glow {
-  box-shadow: 0 0 25px rgba(212, 175, 55, 0.25);
-}
-
-.gold-glow-subtle {
-  box-shadow: 0 0 15px rgba(197, 160, 89, 0.15);
-}
-
+/* High-contrast Burnished Gold Text Gradient for Light Backgrounds */
 .gold-text-gradient {
-  background: linear-gradient(135deg, #FFFFFF 0%, #F3E5AB 35%, #D4AF37 70%, #C5A059 100%);
+  background: linear-gradient(135deg, #0F2042 0%, #855E1B 45%, #B4862E 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
-}
-
-.gold-border-gradient {
-  border-image: linear-gradient(135deg, rgba(197, 160, 89, 0.5), rgba(197, 160, 89, 0.1)) 1;
-}
-
-/* Ambient Radial Mesh */
-.ambient-mesh {
-  background: 
-    radial-gradient(circle at 50% 0%, rgba(21, 46, 92, 0.5) 0%, transparent 60%),
-    radial-gradient(circle at 10% 25%, rgba(197, 160, 89, 0.08) 0%, transparent 40%),
-    radial-gradient(circle at 90% 70%, rgba(27, 57, 112, 0.3) 0%, transparent 50%),
-    #050B14;
 }
 
 /* Scripture Font Fallback */
@@ -134,21 +121,42 @@
   letter-spacing: 0.01em;
 }
 
-/* Custom Scrollbar */
+/* Tap highlight cleanup for touch devices */
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Custom Scrollbar (Light Mode) */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #050B14;
+  background: #FAF7F2;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1A2F5A;
+  background: #D6CFC2;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #C5A059;
+  background: #9E7324;
+}
+
+/* Reduced-motion safeguard for CSS transitions & animations */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

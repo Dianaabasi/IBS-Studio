@@ -1,7 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { Eye, Compass, HeartHandshake, CheckCircle, Search, Languages, CheckSquare } from "lucide-react";
+import { Eye, Compass, HeartHandshake, CheckCircle } from "lucide-react";
 
 export function PillarsSection() {
   const pillars = [
@@ -18,9 +17,9 @@ export function PillarsSection() {
         "Tracks repeated keywords & core thematic markers",
         "Encourages personal paraphrasing of the passage",
       ],
-      color: "from-sky-500/20 via-sky-600/10 to-transparent",
-      borderColor: "border-sky-500/30",
-      accent: "text-sky-400",
+      iconBox: "bg-sky-50 border-sky-200 text-sky-700",
+      accent: "text-sky-700",
+      checkColor: "text-sky-600",
     },
     {
       step: "Pillar 02",
@@ -35,9 +34,9 @@ export function PillarsSection() {
         "Original-language Strong's Greek/Hebrew word studies",
         "Harmonizes context: 'There is only ONE true interpretation'",
       ],
-      color: "from-[#C5A059]/20 via-[#D4AF37]/10 to-transparent",
-      borderColor: "border-[#C5A059]/40",
-      accent: "text-[#E5C378]",
+      iconBox: "bg-[#FAF5E4] border-[#C5A059]/40 text-[#855E1B]",
+      accent: "text-[#855E1B]",
+      checkColor: "text-[#9E7324]",
     },
     {
       step: "Pillar 03",
@@ -52,94 +51,70 @@ export function PillarsSection() {
         "Moves from intellectual comprehension to changed affections",
         "Focuses on concrete, actionable obedience and prayer",
       ],
-      color: "from-emerald-500/20 via-emerald-600/10 to-transparent",
-      borderColor: "border-emerald-500/30",
-      accent: "text-emerald-400",
+      iconBox: "bg-emerald-50 border-emerald-200 text-emerald-700",
+      accent: "text-emerald-700",
+      checkColor: "text-emerald-600",
     },
   ];
 
   return (
-    <section id="method" className="py-14 sm:py-20 md:py-28 relative overflow-hidden w-full">
-      {/* Background divider glow */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[300px] bg-[#0F2042]/50 blur-3xl -z-10" />
-
+    <section id="method" className="py-16 sm:py-20 md:py-24 relative overflow-hidden w-full">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-16 space-y-3">
-          <motion.span
-            initial={{ opacity: 0, y: 10 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-[11px] sm:text-xs uppercase font-bold tracking-widest text-[#C5A059]"
-          >
+        <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-16 space-y-3">
+          <span className="text-xs uppercase font-bold tracking-widest text-[#855E1B]">
             The Theological Engine
-          </motion.span>
-          <motion.h2
-            initial={{ opacity: 0, y: 15 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ delay: 0.1 }}
-            className="text-2xl sm:text-4xl md:text-5xl font-extrabold text-white tracking-tight"
-          >
+          </span>
+          <h2 className="text-2xl sm:text-4xl md:text-5xl font-extrabold text-[#0F2042] tracking-tight">
             The Three Pillars of <br />
             <span className="gold-text-gradient">Inductive Bible Study</span>
-          </motion.h2>
-          <motion.p
-            initial={{ opacity: 0, y: 15 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ delay: 0.2 }}
-            className="text-xs sm:text-sm md:text-base text-slate-300 leading-relaxed max-w-2xl mx-auto"
-          >
+          </h2>
+          <p className="text-sm sm:text-base text-[#475569] leading-relaxed max-w-2xl mx-auto">
             Adopted by generations of biblical scholars and pastors, this method guarantees that Scripture speaks for itself before we draw personal conclusions.
-          </motion.p>
+          </p>
         </div>
 
         {/* 3 Pillars Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 lg:gap-8">
-          {pillars.map((pillar, index) => {
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
+          {pillars.map((pillar) => {
             const IconComponent = pillar.icon;
             return (
-              <motion.div
+              <div
                 key={pillar.title}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.5, delay: index * 0.15 }}
-                className={`relative rounded-2xl glass-panel bg-gradient-to-b ${pillar.color} p-5 sm:p-8 border ${pillar.borderColor} glass-panel-hover flex flex-col justify-between`}
+                className="relative rounded-2xl surface-card surface-card-hover p-6 sm:p-8 flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-center justify-between mb-6">
-                    <span className="text-xs font-mono font-semibold tracking-wider text-slate-400">
+                    <span className="text-xs font-mono font-semibold tracking-wider text-[#64748B]">
                       {pillar.step}
                     </span>
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-white/10 text-slate-200 border border-white/15">
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wider bg-[#F3EFE6] text-[#475569] border border-black/8">
                       {pillar.tag}
                     </span>
                   </div>
 
-                  <div className="w-12 h-12 rounded-xl bg-[#0F2042] border border-[#C5A059]/40 flex items-center justify-center mb-5 shadow-lg">
-                    <IconComponent className={`w-6 h-6 ${pillar.accent}`} />
+                  <div className={`w-12 h-12 rounded-xl border flex items-center justify-center mb-5 ${pillar.iconBox}`}>
+                    <IconComponent className="w-6 h-6" />
                   </div>
 
-                  <h3 className="text-2xl font-bold text-white mb-1">{pillar.title}</h3>
+                  <h3 className="text-2xl font-bold text-[#0F2042] mb-1">{pillar.title}</h3>
                   <p className={`text-sm font-semibold italic ${pillar.accent} mb-4`}>
                     &ldquo;{pillar.question}&rdquo;
                   </p>
 
-                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed mb-6">
+                  <p className="text-sm text-[#475569] leading-relaxed mb-6">
                     {pillar.description}
                   </p>
                 </div>
 
-                <div className="pt-4 border-t border-[#1A2F5A]/60 space-y-2.5">
+                <div className="pt-4 border-t border-black/8 space-y-2.5">
                   {pillar.details.map((detail) => (
-                    <div key={detail} className="flex items-start gap-2 text-xs text-slate-300">
-                      <CheckCircle className={`w-4 h-4 shrink-0 mt-0.5 ${pillar.accent}`} />
+                    <div key={detail} className="flex items-start gap-2 text-xs text-[#475569]">
+                      <CheckCircle className={`w-4 h-4 shrink-0 mt-0.5 ${pillar.checkColor}`} />
                       <span>{detail}</span>
                     </div>
                   ))}
                 </div>
-              </motion.div>
+              </div>
             );
           })}
         </div>

@@ -74,6 +74,7 @@ const DEFAULT_STARTER_STUDIES: UserStudyNote[] = [
 ];
 
 export function getLocalUserStudies(userId?: string): UserStudyNote[] {
+  void userId;
   if (typeof window === "undefined") return DEFAULT_STARTER_STUDIES;
 
   try {
@@ -138,3 +139,5 @@ export function getStudyForChapter(
     ) || null
   );
 }
+
+export const saveLocalUserStudy = saveUserStudy;

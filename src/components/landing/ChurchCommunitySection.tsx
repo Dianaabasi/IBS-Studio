@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Church, Users, ShieldCheck, KeyRound, MessageSquare, CheckCircle, ArrowRight } from "lucide-react";
+import { Church, Users, ShieldCheck, KeyRound, MessageSquare } from "lucide-react";
 
 export function ChurchCommunitySection() {
   const [testCode, setTestCode] = useState("");
