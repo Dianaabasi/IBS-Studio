@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { SPACEPETS_ITEMS } from "@/lib/demo-data/spacepets";
-import { Bookmark } from "lucide-react";
+import { BookmarkIcon } from "@/components/ui/icons";
 
 export function SpacepetsExplorer() {
   const [selectedIndex, setSelectedIndex] = useState<number>(2);
@@ -15,7 +15,7 @@ export function SpacepetsExplorer() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-14 space-y-3">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAF5E4] border border-[#C5A059]/40 text-xs font-semibold text-[#855E1B]">
-            <Bookmark className="w-3.5 h-3.5 text-[#9E7324]" />
+            <BookmarkIcon className="w-3.5 h-3.5 text-[#9E7324]" />
             <span>The Application Framework</span>
           </div>
           <h2 className="text-2xl sm:text-4xl md:text-5xl font-extrabold text-[#0F2042] tracking-tight">

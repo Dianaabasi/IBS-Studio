@@ -13,25 +13,40 @@ import { HowItWorks } from "@/components/landing/HowItWorks";
 import { FaqSection } from "@/components/landing/FaqSection";
 import { CtaBanner } from "@/components/landing/CtaBanner";
 import { Footer } from "@/components/landing/Footer";
+import { WorkspaceLoader } from "@/components/app/WorkspaceLoader";
 
 export default function HomePage() {
-  const { user, loading } = useAuth();
+  const { user } = useAuth();
   const router = useRouter();
 
+  // Warm the /dashboard route in the background while on the landing page
   useEffect(() => {
-    if (!loading && user) {
-      router.replace("/dashboard");
+    router.prefetch("/dashboard");
+  }, [router]);
+
+  // Redirect immediately whenever authenticated, with a hard-navigation fallback
+  useEffect(() => {
+    if (!user) return;
+    if (typeof window !== "undefined" && window.location.hash) {
+      window.history.replaceState(null, "", window.location.pathname);
     }
-  }, [user, loading, router]);
+    router.replace("/dashboard");
+
+    const fallbackTimer = setTimeout(() => {
+      if (typeof window !== "undefined" && window.location.pathname === "/") {
+        window.location.assign("/dashboard");
+      }
+    }, 3500);
+
+    return () => clearTimeout(fallbackTimer);
+  }, [user, router]);
 
   if (user) {
     return (
-      <div className="min-h-screen bg-[#FAF7F2] flex flex-col items-center justify-center p-4">
-        <div className="w-8 h-8 border-2 border-[#9E7324] border-t-transparent rounded-full animate-spin" />
-        <span className="text-xs text-[#475569] mt-3 font-medium">
-          Redirecting to Study Dashboard...
-        </span>
-      </div>
+      <WorkspaceLoader
+        title="Welcome to IBS Studio"
+        subtitle="Opening your Study Dashboard..."
+      />
     );
   }
 

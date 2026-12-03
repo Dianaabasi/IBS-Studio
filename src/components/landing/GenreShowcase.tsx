@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { BIBLICAL_GENRES, GenreInfo } from "@/lib/demo-data/genres";
-import { Library, Compass } from "lucide-react";
+import { LibraryIcon, CompassIcon } from "@/components/ui/icons";
 
 const GENRE_LIGHT_ACCENT: Record<string, string> = {
   epistle: "text-amber-800",
@@ -26,7 +26,7 @@ export function GenreShowcase() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-14 space-y-3">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAF5E4] border border-[#C5A059]/40 text-xs font-semibold text-[#855E1B]">
-            <Library className="w-3.5 h-3.5 text-[#9E7324]" />
+            <LibraryIcon className="w-3.5 h-3.5 text-[#9E7324]" />
             <span>Dual-Axis Classification</span>
           </div>
           <h2 className="text-2xl sm:text-4xl md:text-5xl font-extrabold text-[#0F2042] tracking-tight">
@@ -116,7 +116,7 @@ export function GenreShowcase() {
 
               <div className="p-4 rounded-xl bg-[#FAF7F2] border border-black/8 space-y-1.5">
                 <span className="text-[11px] uppercase font-bold text-[#855E1B] flex items-center gap-1.5">
-                  <Compass className="w-3.5 h-3.5 text-[#9E7324]" />
+                  <CompassIcon className="w-3.5 h-3.5 text-[#9E7324]" />
                   What This Signals to the Reader:
                 </span>
                 <p className="text-xs text-[#161B26] leading-relaxed">

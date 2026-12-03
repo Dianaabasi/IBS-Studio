@@ -18,7 +18,6 @@ export interface IbsUser {
   email: string | null;
   displayName: string | null;
   photoURL?: string | null;
-  isDemo?: boolean;
 }
 
 interface AuthContextType {
@@ -31,32 +30,18 @@ interface AuthContextType {
     displayName?: string
   ) => Promise<void>;
   loginWithGoogle: () => Promise<void>;
-  loginWithDemo: (displayName?: string, email?: string) => void;
   logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const DEMO_STORAGE_KEY = "ibs_studio_demo_user";
-
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<IbsUser | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Initialize Auth state listener
   useEffect(() => {
-    // Check if demo user is stored in localStorage first
     if (typeof window !== "undefined") {
-      const storedDemoUser = localStorage.getItem(DEMO_STORAGE_KEY);
-      if (storedDemoUser) {
-        try {
-          setUser(JSON.parse(storedDemoUser));
-          setLoading(false);
-          return;
-        } catch {
-          localStorage.removeItem(DEMO_STORAGE_KEY);
-        }
-      }
+      localStorage.removeItem("ibs_studio_demo_user");
     }
 
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser: FirebaseUser | null) => {
@@ -66,14 +51,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           email: firebaseUser.email,
           displayName: firebaseUser.displayName,
           photoURL: firebaseUser.photoURL,
-          isDemo: false,
         });
-        if (typeof window !== "undefined") {
-          localStorage.removeItem(DEMO_STORAGE_KEY);
-        }
       } else {
-        // If not authenticated in Firebase, ensure non-demo user is cleared
-        setUser((prev) => (prev?.isDemo ? prev : null));
+        setUser(null);
       }
       setLoading(false);
     });
@@ -88,11 +68,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       email: cred.user.email,
       displayName: cred.user.displayName,
       photoURL: cred.user.photoURL,
-      isDemo: false,
     });
-    if (typeof window !== "undefined") {
-      localStorage.removeItem(DEMO_STORAGE_KEY);
-    }
+    setLoading(false);
   };
 
   const registerWithEmail = async (
@@ -109,11 +86,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       email: cred.user.email,
       displayName: displayName || cred.user.displayName,
       photoURL: cred.user.photoURL,
-      isDemo: false,
     });
-    if (typeof window !== "undefined") {
-      localStorage.removeItem(DEMO_STORAGE_KEY);
-    }
+    setLoading(false);
   };
 
   const loginWithGoogle = async () => {
@@ -125,38 +99,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       email: cred.user.email,
       displayName: cred.user.displayName,
       photoURL: cred.user.photoURL,
-      isDemo: false,
     });
-    if (typeof window !== "undefined") {
-      localStorage.removeItem(DEMO_STORAGE_KEY);
-    }
-  };
-
-  const loginWithDemo = (
-    displayName: string = "Diana-Abasi Ekpenyong",
-    email: string = "dianaabasiekpenyong@gmail.com"
-  ) => {
-    const demoUser: IbsUser = {
-      uid: "demo-user-123",
-      email,
-      displayName,
-      isDemo: true,
-    };
-    setUser(demoUser);
-    if (typeof window !== "undefined") {
-      localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(demoUser));
-    }
+    setLoading(false);
   };
 
   const logout = async () => {
-    try {
-      await firebaseSignOut(auth);
-    } catch {
-      // Ignore if signed in via mock
-    }
-    if (typeof window !== "undefined") {
-      localStorage.removeItem(DEMO_STORAGE_KEY);
-    }
+    await firebaseSignOut(auth);
     setUser(null);
   };
 
@@ -168,7 +116,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loginWithEmail,
         registerWithEmail,
         loginWithGoogle,
-        loginWithDemo,
         logout,
       }}
     >

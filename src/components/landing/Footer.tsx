@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowUp } from "lucide-react";
+import { ArrowUpIcon } from "@/components/ui/icons";
+import { Button } from "@/components/ui/Button";
 
 function TwitterIcon({ className }: { className?: string }) {
   return (
@@ -134,18 +135,20 @@ export function Footer() {
             </p>
           </div>
 
-          <button
-            type="button"
+          <Button
+            variant="soft"
+            size="sm"
+            hasTrailingIcon
             onClick={scrollToTop}
             aria-label="Back to top"
-            className="min-h-[44px] inline-flex items-center justify-center gap-2 ps-4 pe-3.5 py-2 rounded-xl bg-white hover:bg-[#FAF7F2] text-[#0F2042] border border-black/10 shadow-xs text-xs font-semibold transition-[background-color,box-shadow,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer shrink-0 group"
+            className="shrink-0 group"
           >
             <span>Back to Top</span>
-            <ArrowUp
+            <ArrowUpIcon
               aria-hidden="true"
               className="w-4 h-4 text-[#855E1B] group-hover:-translate-y-0.5 transition-transform duration-150 ease-out"
             />
-          </button>
+          </Button>
         </div>
       </div>
     </footer>

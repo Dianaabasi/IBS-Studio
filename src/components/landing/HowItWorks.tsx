@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
+import { ArrowRightIcon } from "@/components/ui/icons";
 
 export function HowItWorks() {
   const steps = [
@@ -65,7 +65,7 @@ export function HowItWorks() {
 
               <div className="mt-6 pt-4 border-t border-black/8 flex items-center text-xs font-semibold text-[#855E1B]">
                 <span>Stage {step.step} Workflow</span>
-                <ArrowRight className="w-3.5 h-3.5 ml-1.5 group-hover:translate-x-1 transition-transform duration-150 ease-out" />
+                <ArrowRightIcon className="w-3.5 h-3.5 ml-1.5 group-hover:translate-x-1 transition-transform duration-150 ease-out" />
               </div>
             </div>
           ))}

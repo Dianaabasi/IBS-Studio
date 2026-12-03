@@ -6,7 +6,8 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { AuthGuard } from "@/components/app/AuthGuard";
 import { AppSidebar } from "@/components/app/AppSidebar";
-import { Menu, X } from "lucide-react";
+import { MenuIcon, XIcon } from "@/components/ui/icons";
+import { IconButton } from "@/components/ui/IconButton";
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -65,14 +66,15 @@ export function AppLayout({ children }: AppLayoutProps) {
                 className="relative z-10 w-64 max-w-[82vw] h-full shadow-2xl overscroll-contain"
               >
                 <AppSidebar onCloseMobile={() => setIsMobileSidebarOpen(false)} />
-                <button
-                  type="button"
+                <IconButton
+                  variant="ghost"
+                  size="md"
                   onClick={() => setIsMobileSidebarOpen(false)}
                   aria-label="Close navigation sidebar"
-                  className="absolute top-3.5 right-3.5 min-w-[40px] min-h-[40px] flex items-center justify-center text-[#475569] hover:text-[#0F2042] hover:bg-black/5 rounded-xl transition-colors duration-150 cursor-pointer"
+                  className="absolute top-3.5 right-3.5"
                 >
-                  <X className="w-5 h-5" />
-                </button>
+                  <XIcon />
+                </IconButton>
               </motion.div>
             </div>
           )}
@@ -99,15 +101,15 @@ export function AppLayout({ children }: AppLayoutProps) {
               </span>
             </Link>
 
-            <button
-              type="button"
+            <IconButton
+              variant="soft"
+              size="lg"
               onClick={() => setIsMobileSidebarOpen(true)}
               aria-expanded={isMobileSidebarOpen}
               aria-label="Open navigation sidebar"
-              className="min-w-[44px] min-h-[44px] p-2 rounded-xl bg-[#F3EFE6] hover:bg-[#EAE3D5] border border-black/8 text-[#161B26] flex items-center justify-center transition-[background-color,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer"
             >
-              <Menu className="w-5 h-5" />
-            </button>
+              <MenuIcon />
+            </IconButton>
           </header>
 
           {/* Page Content Body */}

@@ -4,14 +4,15 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { SAMPLE_PASSAGE, InteractiveWord } from "@/lib/demo-data/sample-study";
 import {
-  Sparkles,
-  Info,
-  HeartHandshake,
-  Compass,
-  Eye,
-  Check,
-  Tag,
-} from "lucide-react";
+  SparklesIcon,
+  InfoIcon,
+  HeartHandshakeIcon,
+  CompassIcon,
+  EyeIcon,
+  CheckIcon,
+  TagIcon,
+} from "@/components/ui/icons";
+import { PillTabs } from "@/components/ui/PillTabs";
 
 export function InteractiveStudyDemo() {
   const [activeTab, setActiveTab] = useState<"observe" | "interpret" | "apply">("observe");
@@ -32,9 +33,9 @@ export function InteractiveStudyDemo() {
   };
 
   const tabs = [
-    { id: "observe" as const, label: "1. Observe", desktopSuffix: "ation", icon: Eye },
-    { id: "interpret" as const, label: "2. Interpret", desktopSuffix: "ation", icon: Compass },
-    { id: "apply" as const, label: "3. Apply", desktopSuffix: " (SPACEPETS)", icon: HeartHandshake },
+    { id: "observe" as const, label: "1. Observe", icon: <EyeIcon className="w-4 h-4" /> },
+    { id: "interpret" as const, label: "2. Interpret", icon: <CompassIcon className="w-4 h-4" /> },
+    { id: "apply" as const, label: "3. Apply", icon: <HeartHandshakeIcon className="w-4 h-4" /> },
   ];
 
   return (
@@ -46,7 +47,7 @@ export function InteractiveStudyDemo() {
         {/* Header */}
         <div className="text-center max-w-3xl mx-auto mb-12 space-y-3">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAF5E4] border border-[#C5A059]/40 text-xs font-semibold text-[#855E1B]">
-            <Sparkles className="w-3.5 h-3.5 text-[#9E7324]" />
+            <SparklesIcon className="w-3.5 h-3.5 text-[#9E7324]" />
             <span>Live Interactive Demo</span>
           </div>
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-[#0F2042] tracking-tight">
@@ -59,43 +60,14 @@ export function InteractiveStudyDemo() {
 
           {/* Mode Switcher Tabs */}
           <div className="flex items-center justify-center pt-4 w-full">
-            <div
-              role="tablist"
-              aria-label="Inductive study stages"
-              className="inline-flex max-w-full overflow-x-auto p-1.5 rounded-2xl bg-white border border-black/8 shadow-sm"
-            >
-              {tabs.map((tab) => {
-                const Icon = tab.icon;
-                const isActive = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`relative px-3.5 sm:px-6 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors duration-150 flex items-center gap-1.5 sm:gap-2 cursor-pointer shrink-0 active:scale-[0.96] ${
-                      isActive ? "text-white" : "text-[#475569] hover:text-[#0F2042]"
-                    }`}
-                  >
-                    {isActive && (
-                      <motion.div
-                        layoutId="active-demo-pill"
-                        className="absolute inset-0 bg-[#0F2042] rounded-xl shadow-xs"
-                        transition={{ type: "spring", duration: 0.4, bounce: 0 }}
-                      />
-                    )}
-                    <span className="relative z-10 flex items-center gap-1.5">
-                      <Icon className={`w-4 h-4 ${isActive ? "text-[#F3E5AB]" : ""}`} />
-                      <span>
-                        {tab.label}
-                        <span className="hidden sm:inline">{tab.desktopSuffix}</span>
-                      </span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+            <PillTabs
+              items={tabs}
+              value={activeTab}
+              onChange={setActiveTab}
+              ariaLabel="Inductive study stages"
+              layoutId="active-demo-pill"
+              size="md"
+            />
           </div>
         </div>
 
@@ -117,13 +89,13 @@ export function InteractiveStudyDemo() {
                 type="button"
                 aria-pressed={highlightKeywords}
                 onClick={() => setHighlightKeywords(!highlightKeywords)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-[color,background-color,border-color,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer flex items-center gap-1.5 ${
+                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-[color,background-color,border-color,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer flex items-center gap-1.5 ${
                   highlightKeywords
                     ? "bg-[#FAF5E4] border-[#C5A059]/45 text-[#855E1B]"
                     : "bg-[#FAF7F2] border-black/10 text-[#475569]"
                 }`}
               >
-                <Tag className="w-3.5 h-3.5" />
+                <TagIcon className="w-3.5 h-3.5" />
                 <span>{highlightKeywords ? "Keywords Active" : "Keywords Off"}</span>
               </button>
             </div>
@@ -180,7 +152,7 @@ export function InteractiveStudyDemo() {
             {/* Hint footnote */}
             <div className="mt-6 pt-3.5 border-t border-black/8 flex items-center justify-between text-xs text-[#475569] font-sans">
               <span className="flex items-center gap-1.5">
-                <Info className="w-3.5 h-3.5 text-[#855E1B]" />
+                <InfoIcon className="w-3.5 h-3.5 text-[#855E1B]" />
                 Click underlined words to inspect Greek lemmas &amp; definitions
               </span>
               <span className="hidden sm:inline font-medium text-[#855E1B]">Translation: ESV/WEB</span>
@@ -200,7 +172,7 @@ export function InteractiveStudyDemo() {
                 >
                   <div className="rounded-2xl surface-card border border-sky-200 p-5">
                     <div className="flex items-center gap-2 mb-3 text-sky-800 font-semibold text-sm">
-                      <Eye className="w-4 h-4" />
+                      <EyeIcon className="w-4 h-4" />
                       <span>Observation Breakdown</span>
                     </div>
 
@@ -296,7 +268,7 @@ export function InteractiveStudyDemo() {
 
                   <div className="rounded-2xl surface-card p-5 text-xs space-y-2">
                     <span className="text-xs font-semibold text-[#0F2042] flex items-center gap-1.5">
-                      <Compass className="w-3.5 h-3.5 text-[#855E1B]" />
+                      <CompassIcon className="w-3.5 h-3.5 text-[#855E1B]" />
                       Historical &amp; Cultural Setting
                     </span>
                     <p className="text-[#475569] leading-relaxed">
@@ -348,7 +320,7 @@ export function InteractiveStudyDemo() {
                                 : "border-slate-300 bg-white"
                             }`}
                           >
-                            {isChecked && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                            {isChecked && <CheckIcon className="w-3.5 h-3.5" strokeWidth={2.5} />}
                           </span>
                         </div>
                         <p className="text-xs text-[#475569] leading-relaxed pl-8.5">

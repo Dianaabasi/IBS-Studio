@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, Compass, HeartHandshake, CheckCircle } from "lucide-react";
+import { EyeIcon, CompassIcon, HeartHandshakeIcon, CheckCircleIcon } from "@/components/ui/icons";
 
 export function PillarsSection() {
   const pillars = [
@@ -8,7 +8,7 @@ export function PillarsSection() {
       step: "Pillar 01",
       title: "Observation",
       question: "What does it say?",
-      icon: Eye,
+      icon: EyeIcon,
       tag: "The Foundation",
       description:
         "Before asking what a text means to us, we must first see clearly what is on the page. We look for the obvious facts: who, what, where, when, repeated key terms, structure, and literary tone.",
@@ -25,7 +25,7 @@ export function PillarsSection() {
       step: "Pillar 02",
       title: "Interpretation",
       question: "What does it mean?",
-      icon: Compass,
+      icon: CompassIcon,
       tag: "Authorial Intent",
       description:
         "Arrive at the original author's intended meaning for the original audience. We do not impose our own opinions; we investigate historical-cultural background and original Greek/Hebrew terms.",
@@ -42,7 +42,7 @@ export function PillarsSection() {
       step: "Pillar 03",
       title: "Application",
       question: "What does it mean to me?",
-      icon: HeartHandshake,
+      icon: HeartHandshakeIcon,
       tag: "Life Transformation",
       description:
         "Interpretation is acquiring knowledge; application is putting that truth into action. While a passage has only one interpretation, it has multiple personal applications via the SPACEPETS checklist.",
@@ -109,7 +109,7 @@ export function PillarsSection() {
                 <div className="pt-4 border-t border-black/8 space-y-2.5">
                   {pillar.details.map((detail) => (
                     <div key={detail} className="flex items-start gap-2 text-xs text-[#475569]">
-                      <CheckCircle className={`w-4 h-4 shrink-0 mt-0.5 ${pillar.checkColor}`} />
+                      <CheckCircleIcon className={`w-4 h-4 shrink-0 mt-0.5 ${pillar.checkColor}`} />
                       <span>{detail}</span>
                     </div>
                   ))}

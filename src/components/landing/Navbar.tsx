@@ -5,19 +5,21 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  LogIn,
-  UserPlus,
-  LogOut,
-  Menu,
-  X,
-  User as UserIcon,
-  Sparkles,
-  ChevronDown,
-  Bookmark,
-  Library,
-  Compass,
-  HelpCircle,
-} from "lucide-react";
+  LogInIcon,
+  UserPlusIcon,
+  LogOutIcon,
+  MenuIcon,
+  XIcon,
+  UserIcon,
+  SparklesIcon,
+  ChevronDownIcon,
+  BookmarkIcon,
+  LibraryIcon,
+  CompassIcon,
+  HelpCircleIcon,
+} from "@/components/ui/icons";
+import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
 import { AuthModal } from "@/components/auth/AuthModal";
 import { useAuth } from "@/context/AuthContext";
 
@@ -111,25 +113,25 @@ export function Navbar() {
       href: "#spacepets",
       label: "SPACEPETS Checklist",
       description: "9-point discipleship & application lens",
-      icon: Bookmark,
+      icon: BookmarkIcon,
     },
     {
       href: "#genres",
       label: "Genre Classification",
       description: "Read Scripture by literary form & tone",
-      icon: Library,
+      icon: LibraryIcon,
     },
     {
       href: "#how-it-works",
       label: "How It Works",
       description: "From observation to personal notebook",
-      icon: Compass,
+      icon: CompassIcon,
     },
     {
       href: "#faq",
       label: "Common Questions",
       description: "Method, Strong's tools & study paths",
-      icon: HelpCircle,
+      icon: HelpCircleIcon,
     },
   ];
 
@@ -212,7 +214,7 @@ export function Navbar() {
                 className="hover:text-[#0F2042] transition-colors duration-150 flex items-center gap-1 rounded-md py-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F2042]"
               >
                 <span>Explore</span>
-                <ChevronDown
+                <ChevronDownIcon
                   aria-hidden="true"
                   className={`w-4 h-4 text-[#855E1B] transition-transform duration-150 ease-out ${
                     isExploreOpen ? "rotate-180" : ""
@@ -274,16 +276,13 @@ export function Navbar() {
           <div className="flex items-center gap-2 sm:gap-2.5">
             {user ? (
               <div className="hidden sm:flex items-center gap-2.5">
-                <Link
-                  href="/dashboard"
-                  className="flex items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-xl bg-[#0F2042] hover:bg-[#1A2F5A] text-white shadow-sm transition-[background-color,transform] duration-150 ease-out active:scale-[0.96]"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-[#F3E5AB]" />
+                <Button href="/dashboard" variant="primary" size="sm">
+                  <SparklesIcon className="w-3.5 h-3.5 text-[#F3E5AB]" />
                   <span>Dashboard</span>
-                </Link>
+                </Button>
 
-                <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#F3EFE6] border border-black/8">
-                  <div className="w-6 h-6 rounded-full bg-[#0F2042] flex items-center justify-center text-[#F3E5AB] text-xs font-bold">
+                <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F3EFE6] border border-black/8">
+                  <div className="w-6 h-6 rounded-full bg-[#1C1E26] flex items-center justify-center text-[#F3E5AB] text-xs font-bold">
                     {user.displayName ? user.displayName.charAt(0).toUpperCase() : <UserIcon className="w-3.5 h-3.5" />}
                   </div>
                   <span className="text-xs font-medium text-[#161B26] max-w-[110px] truncate">
@@ -291,14 +290,10 @@ export function Navbar() {
                   </span>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  className="flex items-center gap-1.5 text-xs font-semibold px-3 py-2.5 rounded-xl bg-white hover:bg-[#F3EFE6] text-[#475569] hover:text-[#161B26] border border-black/10 transition-[color,background-color,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
+                <Button variant="outline" size="sm" onClick={handleSignOut}>
+                  <LogOutIcon className="w-3.5 h-3.5" />
                   <span>Sign Out</span>
-                </button>
+                </Button>
               </div>
             ) : (
               <div
@@ -307,21 +302,22 @@ export function Navbar() {
                 onMouseEnter={openGetStarted}
                 onMouseLeave={scheduleCloseGetStarted}
               >
-                <button
-                  type="button"
+                <Button
+                  variant="framed"
+                  size="sm"
+                  hasTrailingIcon
                   aria-expanded={isGetStartedOpen}
                   aria-haspopup="true"
                   onClick={() => setIsGetStartedOpen((prev) => !prev)}
-                  className="flex items-center gap-1.5 text-xs font-semibold ps-4 pe-3.5 py-2.5 rounded-xl bg-[#0F2042] hover:bg-[#1A2F5A] text-white shadow-sm transition-[background-color,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer"
                 >
                   <span>Get Started</span>
-                  <ChevronDown
+                  <ChevronDownIcon
                     aria-hidden="true"
                     className={`w-3.5 h-3.5 text-[#F3E5AB] transition-transform duration-150 ease-out ${
                       isGetStartedOpen ? "rotate-180" : ""
                     }`}
                   />
-                </button>
+                </Button>
 
                 <AnimatePresence>
                   {isGetStartedOpen && (
@@ -348,7 +344,7 @@ export function Navbar() {
                           onClick={() => openAuth("signin")}
                           className="w-full min-h-[40px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#161B26] hover:bg-[#FAF7F2] transition-colors duration-150 cursor-pointer text-left"
                         >
-                          <LogIn className="w-4 h-4 text-[#855E1B]" />
+                          <LogInIcon className="w-4 h-4 text-[#855E1B]" />
                           <span>Sign In</span>
                         </button>
                         <button
@@ -356,7 +352,7 @@ export function Navbar() {
                           onClick={() => openAuth("register")}
                           className="w-full min-h-[40px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#0F2042] bg-[#FAF5E4] hover:bg-[#F3E5AB]/60 transition-colors duration-150 cursor-pointer text-left"
                         >
-                          <UserPlus className="w-4 h-4 text-[#855E1B]" />
+                          <UserPlusIcon className="w-4 h-4 text-[#855E1B]" />
                           <span>Create Account</span>
                         </button>
                       </div>
@@ -367,16 +363,17 @@ export function Navbar() {
             )}
 
             {/* Mobile / Tablet Hamburger Menu Toggle */}
-            <button
-              type="button"
+            <IconButton
+              variant="soft"
+              size="md"
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
               aria-expanded={isMobileMenuOpen}
               aria-controls="mobile-nav"
               aria-label={isMobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
-              className="lg:hidden min-w-[40px] min-h-[40px] p-2 rounded-xl text-[#161B26] bg-[#F3EFE6] hover:bg-[#EAE3D5] border border-black/8 transition-[background-color,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer flex items-center justify-center"
+              className="lg:hidden"
             >
-              {isMobileMenuOpen ? <X className="w-5 h-5 text-[#855E1B]" /> : <Menu className="w-5 h-5" />}
-            </button>
+              {isMobileMenuOpen ? <XIcon className="w-5 h-5 text-[#855E1B]" /> : <MenuIcon className="w-5 h-5" />}
+            </IconButton>
           </div>
         </div>
 
@@ -405,25 +402,27 @@ export function Navbar() {
                         <p className="text-[11px] text-[#475569] truncate max-w-[180px]">{user.email}</p>
                       </div>
                     </div>
-                    <button
-                      type="button"
+                    <Button
+                      variant="danger"
+                      size="sm"
                       onClick={handleSignOut}
-                      className="min-h-[44px] text-xs text-rose-700 hover:text-rose-800 flex items-center gap-1 px-2.5 rounded-lg hover:bg-rose-50 cursor-pointer"
                     >
-                      <LogOut className="w-3.5 h-3.5" />
+                      <LogOutIcon className="w-3.5 h-3.5" />
                       <span>Sign Out</span>
-                    </button>
+                    </Button>
                   </div>
 
                   <div className="pb-3 mb-3 border-b border-black/8">
-                    <Link
+                    <Button
                       href="/dashboard"
+                      variant="primary"
+                      size="md"
+                      fullWidth
                       onClick={() => setIsMobileMenuOpen(false)}
-                      className="w-full min-h-[44px] py-2.5 px-3 rounded-xl bg-[#0F2042] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm"
                     >
-                      <Sparkles className="w-3.5 h-3.5 text-[#F3E5AB]" />
+                      <SparklesIcon className="w-3.5 h-3.5 text-[#F3E5AB]" />
                       <span>Open Study Dashboard</span>
-                    </Link>
+                    </Button>
                   </div>
                 </>
               )}
@@ -448,22 +447,24 @@ export function Navbar() {
 
               {!user && (
                 <div className="pt-3 mt-3 border-t border-black/8 grid grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
+                  <Button
+                    variant="soft"
+                    size="md"
+                    fullWidth
                     onClick={() => openAuth("signin")}
-                    className="w-full min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-semibold text-[#161B26] bg-[#F3EFE6] hover:bg-[#EAE3D5] border border-black/8 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    <LogIn className="w-3.5 h-3.5 text-[#855E1B]" />
+                    <LogInIcon className="w-3.5 h-3.5 text-[#855E1B]" />
                     <span>Sign In</span>
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="md"
+                    fullWidth
                     onClick={() => openAuth("register")}
-                    className="w-full min-h-[44px] py-2.5 px-3 rounded-xl text-xs font-bold text-white bg-[#0F2042] hover:bg-[#1A2F5A] transition-colors flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
                   >
-                    <UserPlus className="w-3.5 h-3.5 text-[#F3E5AB]" />
+                    <UserPlusIcon className="w-3.5 h-3.5 text-[#F3E5AB]" />
                     <span>Register</span>
-                  </button>
+                  </Button>
                 </div>
               )}
             </motion.div>

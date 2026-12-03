@@ -5,7 +5,7 @@ import { LanguageProvider } from "@/context/LanguageContext";
 import { MotionProvider } from "@/components/app/MotionProvider";
 
 export const metadata: Metadata = {
-  title: "IBS Studio — Inductive Bible Study Platform",
+  title: "IBS Studio - Inductive Bible Study Platform",
   description:
     "Observe Scripture accurately, interpret authorial intent faithfully, and apply God's Truth transformatively through the Inductive Bible Study method.",
   icons: {

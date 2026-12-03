@@ -4,34 +4,38 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
-import { Sparkles, ArrowRight, Home, Lock, LogIn } from "lucide-react";
+import {
+  ArrowRightIcon,
+  HomeIcon,
+  LockIcon,
+  LogInIcon,
+  UserPlusIcon,
+} from "@/components/ui/icons";
+import { Button } from "@/components/ui/Button";
 import { AuthModal } from "@/components/auth/AuthModal";
+import { WorkspaceLoader } from "@/components/app/WorkspaceLoader";
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {
-  const { user, loading, loginWithDemo } = useAuth();
+  const { user, loading } = useAuth();
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<"signin" | "register">("signin");
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
+  const openAuth = (mode: "signin" | "register") => {
+    setAuthMode(mode);
+    setIsAuthModalOpen(true);
+  };
+
   if (!mounted || loading) {
     return (
-      <div className="min-h-screen bg-[#FAF7F2] flex flex-col items-center justify-center p-4">
-        <div className="relative w-14 h-14 mb-4">
-          <Image
-            src="/images/logo.png"
-            alt="IBS Studio"
-            fill
-            className="object-contain"
-          />
-        </div>
-        <div className="w-6 h-6 border-2 border-[#9E7324] border-t-transparent rounded-full animate-spin" />
-        <span className="text-xs text-[#475569] mt-3 font-medium tracking-wide">
-          Loading Inductive Workspace...
-        </span>
-      </div>
+      <WorkspaceLoader
+        title="Loading IBS Studio"
+        subtitle="Preparing your Inductive Workspace..."
+      />
     );
   }
 
@@ -54,7 +58,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FAF5E4] border border-[#C5A059]/40 text-xs font-semibold text-[#855E1B] mb-3">
-            <Lock className="w-3.5 h-3.5 text-[#9E7324]" />
+            <LockIcon className="w-3.5 h-3.5 text-[#9E7324]" />
             <span>Protected Study Portal</span>
           </div>
 
@@ -66,30 +70,33 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
           </p>
 
           <div className="space-y-3">
-            <button
-              type="button"
-              onClick={() => loginWithDemo("Berean Student", "student@ibs-studio.org")}
-              className="w-full min-h-[44px] py-3 ps-5 pe-4 rounded-xl bg-[#0F2042] hover:bg-[#1A2F5A] text-white font-semibold text-sm shadow-sm active:scale-[0.96] transition-[background-color,transform] duration-150 ease-out cursor-pointer flex items-center justify-center gap-2"
+            <Button
+              variant="primary"
+              size="md"
+              fullWidth
+              hasTrailingIcon
+              onClick={() => openAuth("signin")}
             >
-              <Sparkles className="w-4 h-4 text-[#F3E5AB]" />
-              <span>Continue with Instant Demo Account</span>
-              <ArrowRight className="w-4 h-4 text-[#F3E5AB]" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsAuthModalOpen(true)}
-              className="w-full min-h-[44px] py-3 px-4 rounded-xl bg-[#FAF7F2] hover:bg-[#F3EFE6] text-[#161B26] border border-black/12 font-semibold text-xs active:scale-[0.96] transition-[background-color,transform] duration-150 ease-out cursor-pointer flex items-center justify-center gap-2"
-            >
-              <LogIn className="w-3.5 h-3.5 text-[#855E1B]" />
+              <LogInIcon className="w-4 h-4" />
               <span>Sign In with Email / Google</span>
-            </button>
+              <ArrowRightIcon className="w-4 h-4" />
+            </Button>
+
+            <Button
+              variant="outline"
+              size="md"
+              fullWidth
+              onClick={() => openAuth("register")}
+            >
+              <UserPlusIcon className="w-4 h-4" />
+              <span>Create Account</span>
+            </Button>
 
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#475569] hover:text-[#0F2042] pt-2 transition-colors duration-150"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#475569] hover:text-[#1C1E26] pt-2 transition-colors duration-150"
             >
-              <Home className="w-3.5 h-3.5" />
+              <HomeIcon className="w-3.5 h-3.5" />
               <span>Return to Landing Page</span>
             </Link>
           </div>
@@ -98,7 +105,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
         <AuthModal
           isOpen={isAuthModalOpen}
           onClose={() => setIsAuthModalOpen(false)}
-          initialMode="signin"
+          initialMode={authMode}
         />
       </div>
     );

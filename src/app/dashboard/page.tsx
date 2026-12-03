@@ -1,523 +1,459 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { AppLayout } from "@/components/app/AppLayout";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
-import { BOOKS_CATALOG } from "@/lib/bible-data/books-catalog";
-import { getLocalUserStudies, UserStudyNote } from "@/lib/storage/user-studies";
+import { useStudies } from "@/hooks/useStudies";
+import { computeStudyStats } from "@/lib/stats/study-stats";
 import {
-  BookOpen,
-  ArrowRight,
-  Sparkles,
-  Flame,
-  Clock,
-  Search,
-  ChevronRight,
-  Tag,
-  BookmarkCheck,
-  Check,
-  Library,
-} from "lucide-react";
+  ArrowRightIcon,
+  BookOpenIcon,
+  BookmarkCheckIcon,
+  CheckCircleIcon,
+  ChevronRightIcon,
+  FlameIcon,
+  RefreshIcon,
+  SparklesIcon,
+  AlertCircleIcon,
+  CalendarDaysIcon,
+} from "@/components/ui/icons";
+import { Button } from "@/components/ui/Button";
 
-const WEEKLY_STUDY_DATA = [
-  { day: "Mon", minutes: 35, verses: 12, height: "45%", active: false },
-  { day: "Tue", minutes: 55, verses: 24, height: "70%", active: false },
-  { day: "Wed", minutes: 25, verses: 10, height: "35%", active: false },
-  { day: "Thu", minutes: 85, verses: 42, height: "100%", active: true },
-  { day: "Fri", minutes: 40, verses: 18, height: "55%", active: false },
-  { day: "Sat", minutes: 20, verses: 8, height: "30%", active: false },
-  { day: "Sun", minutes: 60, verses: 30, height: "78%", active: false },
-];
+interface DailyVerseData {
+  reference: string;
+  text: string;
+  translation: string;
+  bookSlug: string;
+  chapterNumber: number;
+}
 
-const SPACEPETS_ITEMS = [
-  { letter: "S", title: "Sin to confess", example: "Self-sufficiency before prayer (Phil 1:4)" },
-  { letter: "P", title: "Promise to claim", example: "God will complete the good work (Phil 1:6)", highlighted: true },
-  { letter: "A", title: "Attitude to adjust", example: "Abound in love with discernment (Phil 1:9)" },
-  { letter: "C", title: "Command to obey", example: "Approve what is excellent (Phil 1:10)" },
-  { letter: "E", title: "Example to follow", example: "Paul's rejoicing in chains (Phil 1:18)" },
-  { letter: "P", title: "Prayer to echo", example: "For righteous fruits to God's glory (Phil 1:11)" },
-  { letter: "E", title: "Error to avoid", example: "Preaching from envy or rivalry (Phil 1:15)" },
-  { letter: "T", title: "Truth to believe", example: "For to me to live is Christ (Phil 1:21)" },
-  { letter: "S", title: "Something to praise", example: "God's faithful covenant defense (Phil 1:7)" },
-];
+function formatRelativeTime(isoDate: string): string {
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return "";
+  const diffMs = Date.now() - date.getTime();
+  const diffMins = Math.floor(diffMs / 60000);
+  if (diffMins < 1) return "Just now";
+  if (diffMins < 60) return `${diffMins}m ago`;
+  const diffHours = Math.floor(diffMins / 60);
+  if (diffHours < 24) return `${diffHours}h ago`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays === 1) return "Yesterday";
+  if (diffDays < 7) return `${diffDays}d ago`;
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
 
 export default function DashboardPage() {
   const { user } = useAuth();
   const { t } = useLanguage();
+  const { studies, loading: studiesLoading, error: studiesError, retry } = useStudies();
 
   const [greeting, setGreeting] = useState("Good morning");
-  const [selectedFilter, setSelectedFilter] = useState<"ALL" | "OT" | "NT">("ALL");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [studies, setStudies] = useState<UserStudyNote[]>([]);
+  const [dailyVerse, setDailyVerse] = useState<DailyVerseData | null>(null);
+  const [verseLoading, setVerseLoading] = useState(true);
+  const [verseError, setVerseError] = useState(false);
 
   useEffect(() => {
     const hour = new Date().getHours();
     if (hour < 12) setGreeting(t("dashboard.greetingMorning", "Good morning"));
     else if (hour < 18) setGreeting(t("dashboard.greetingAfternoon", "Good afternoon"));
     else setGreeting(t("dashboard.greetingEvening", "Good evening"));
+  }, [t]);
 
-    setStudies(getLocalUserStudies(user?.uid));
-  }, [user, t]);
+  const fetchDailyVerse = useCallback(async () => {
+    setVerseLoading(true);
+    setVerseError(false);
+    try {
+      const res = await fetch("/api/daily-verse", { cache: "no-store" });
+      if (!res.ok) throw new Error("Failed to load daily verse");
+      const data = (await res.json()) as DailyVerseData;
+      setDailyVerse(data);
+    } catch {
+      setVerseError(true);
+    } finally {
+      setVerseLoading(false);
+    }
+  }, []);
 
-  const rawName = user?.displayName || user?.email?.split("@")[0] || "Berean";
+  useEffect(() => {
+    void fetchDailyVerse();
+  }, [fetchDailyVerse]);
+
+  const rawName = user?.displayName || user?.email?.split("@")[0] || "Friend";
   const firstName = rawName.split(" ")[0];
 
-  const activeStudy = studies[0] || {
-    bookSlug: "philippians",
-    bookName: "Philippians",
-    chapterNumber: 1,
-    status: "in-progress",
-    keyTakeaway: "He who began a good work in you will complete it until the day of Jesus Christ.",
-  };
-
-  const totalVerses = 1450 + studies.length * 30;
-  const totalNotes = studies.length;
-  const activeSpacepetsCount = studies.reduce((acc, s) => {
-    return acc + Object.keys(s.spacepetsAnswers || {}).length;
-  }, 3);
-
-  const filteredBooks = BOOKS_CATALOG.filter((b) => {
-    const matchesFilter =
-      selectedFilter === "ALL" || b.testament === selectedFilter;
-    const matchesSearch =
-      b.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      b.genre.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      b.author.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesFilter && matchesSearch;
-  });
+  const stats = useMemo(() => computeStudyStats(studies), [studies]);
+  const latestStudy = studies[0] || null;
+  const recentStudies = studies.slice(0, 3);
+  const maxWeeklyCount = useMemo(
+    () => Math.max(1, ...stats.weeklyActivity.map((d) => d.count)),
+    [stats.weeklyActivity]
+  );
 
   return (
     <AppLayout>
-      <div className="space-y-6 sm:space-y-8 max-w-7xl mx-auto pb-12">
-        {/* 1. TOP HEADER: Greeting + Resume CTA */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-serif text-[#0F2042] tracking-tight">
-              {greeting},{" "}
-              <span className="italic font-semibold text-[#855E1B]">
-                {firstName}.
-              </span>
-            </h1>
-            <p className="text-xs sm:text-sm text-[#475569] mt-1.5">
-              {t(
-                "dashboard.subtitle",
-                "Track your inductive study journey across all 66 books of Scripture."
-              )}
-            </p>
-          </div>
+      <div className="max-w-5xl mx-auto space-y-6 sm:space-y-8 pb-12">
+        {/* 1. GREETING */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, ease: "easeOut" }}
+        >
+          <h1 className="text-3xl sm:text-4xl font-serif font-bold text-[#0F2042] tracking-tight">
+            {greeting},{" "}
+            <span className="italic text-[#855E1B]">{firstName}.</span>
+          </h1>
+          <p className="text-xs sm:text-sm text-[#475569] mt-1.5">
+            {t("dashboard.subtitle", "What would you like to study in Scripture today?")}
+          </p>
+        </motion.div>
 
-          <div className="flex items-center gap-2">
-            <Link
-              href={`/study/${activeStudy.bookSlug}/${activeStudy.chapterNumber}`}
-              className="min-h-[44px] inline-flex items-center gap-2 ps-5 pe-4 py-2.5 rounded-xl bg-[#0F2042] hover:bg-[#1A2F5A] text-white font-semibold text-xs shadow-sm transition-[background-color,transform] duration-150 ease-out active:scale-[0.96]"
-            >
-              <Sparkles className="w-4 h-4 text-[#F3E5AB]" />
-              <span>{t("dashboard.resumeStudio", "Resume Studio")}</span>
-              <ArrowRight className="w-3.5 h-3.5 text-[#F3E5AB]" />
-            </Link>
-          </div>
-        </div>
-
-        {/* 2. TOP STAT CARDS: Unified Light Cards with Tinted Icon Badges */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* Card 1: Verses Observed */}
-          <div className="rounded-2xl p-5 sm:p-6 surface-card flex flex-col justify-between min-h-[140px]">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#475569]">
-                {t("dashboard.versesObserved", "Verses Observed")}
-              </span>
-              <div className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700">
-                <BookOpen className="w-4 h-4" />
+        {/* 2. DAILY VERSE */}
+        <section aria-label="Verse of the Day">
+          {verseLoading ? (
+            <div className="rounded-2xl surface-card p-5 sm:p-6 animate-pulse space-y-3">
+              <div className="h-4 w-28 rounded bg-[#EAE3D5]" />
+              <div className="h-5 w-full rounded bg-[#EAE3D5]/75" />
+              <div className="h-4 w-48 rounded bg-[#EAE3D5]/75" />
+            </div>
+          ) : verseError || !dailyVerse ? (
+            <div className="rounded-2xl surface-card p-5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 text-xs text-[#475569]">
+                <AlertCircleIcon className="w-4 h-4 text-[#855E1B] shrink-0" />
+                <span>Couldn&apos;t load today&apos;s verse.</span>
               </div>
-            </div>
-            <div className="pt-3">
-              <div className="text-3xl sm:text-4xl font-extrabold text-[#0F2042] tracking-tight tabular-nums">
-                {totalVerses.toLocaleString()}
-              </div>
-              <span className="text-[11px] font-semibold text-emerald-800 mt-1 block">
-                {t("dashboard.versesObservedSub", "+18% this month")}
-              </span>
-            </div>
-          </div>
-
-          {/* Card 2: Active Study */}
-          <div className="rounded-2xl p-5 sm:p-6 surface-card flex flex-col justify-between min-h-[140px]">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#475569]">
-                {t("dashboard.activeStudy", "Active Study")}
-              </span>
-              <div className="w-8 h-8 rounded-lg bg-[#FAF5E4] border border-[#C5A059]/40 flex items-center justify-center text-[#855E1B]">
-                <BookmarkCheck className="w-4 h-4" />
-              </div>
-            </div>
-            <div className="pt-3">
-              <div className="text-2xl sm:text-3xl font-extrabold text-[#0F2042] tracking-tight truncate">
-                {activeStudy.bookName} {activeStudy.chapterNumber}
-              </div>
-              <span className="text-[11px] font-semibold text-[#855E1B] mt-1 block">
-                {activeStudy.status === "completed" ? "Completed" : "Observation Phase"}
-              </span>
-            </div>
-          </div>
-
-          {/* Card 3: Time Studied */}
-          <div className="rounded-2xl p-5 sm:p-6 surface-card flex flex-col justify-between min-h-[140px]">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#475569]">
-                {t("dashboard.studyTime", "Time Studied")}
-              </span>
-              <div className="w-8 h-8 rounded-lg bg-sky-50 border border-sky-200 flex items-center justify-center text-sky-700">
-                <Clock className="w-4 h-4" />
-              </div>
-            </div>
-            <div className="pt-3">
-              <div className="text-3xl sm:text-4xl font-extrabold text-[#0F2042] tracking-tight tabular-nums">
-                {150 + totalNotes * 25} min
-              </div>
-              <span className="text-[11px] font-semibold text-sky-800 mt-1 block">
-                {totalNotes} {totalNotes === 1 ? "Study Note" : "Study Notes"} Saved
-              </span>
-            </div>
-          </div>
-
-          {/* Card 4: Day Streak */}
-          <div className="rounded-2xl p-5 sm:p-6 surface-card flex flex-col justify-between min-h-[140px]">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#475569]">
-                {t("dashboard.studyStreak", "Day Streak")}
-              </span>
-              <div className="w-8 h-8 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-800">
-                <Flame className="w-4 h-4" />
-              </div>
-            </div>
-            <div className="pt-3">
-              <div className="text-3xl sm:text-4xl font-extrabold text-[#0F2042] tracking-tight tabular-nums">
-                12 Days
-              </div>
-              <span className="text-[11px] font-semibold text-amber-800 mt-1 block">
-                {t("dashboard.studyStreakSub", "Best: 21 days")}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* 3. MIDDLE ROW: 7-Day Chart (Left) + Current Focus (Right) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-          {/* Left Card: 7-Day Inductive Study Volume Chart */}
-          <div className="lg:col-span-7 rounded-3xl surface-elevated p-6 sm:p-8 flex flex-col justify-between">
-            <div>
-              <h2 className="text-xl sm:text-2xl font-serif font-bold text-[#0F2042] tracking-tight">
-                {t("dashboard.chartTitle", "Your Inductive Study Week")}
-              </h2>
-              <p className="text-xs text-[#475569] mt-0.5">
-                {t(
-                  "dashboard.chartSubtitle",
-                  "Daily Scripture reading & inductive observation minutes"
-                )}
-              </p>
-            </div>
-
-            {/* Bar Chart Visualization */}
-            <div className="py-8 sm:py-10">
-              <div className="h-48 flex items-end justify-between gap-2.5 sm:gap-4 px-1 sm:px-3">
-                {WEEKLY_STUDY_DATA.map((item) => (
-                  <button
-                    key={item.day}
-                    type="button"
-                    aria-label={`${item.day}: ${item.minutes} minutes, ${item.verses} verses observed`}
-                    className="flex-1 flex flex-col items-center gap-3 h-full justify-end group cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F2042] rounded-xl"
-                  >
-                    {/* Tooltip on hover or keyboard focus */}
-                    <span className="opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150 text-[10px] font-semibold bg-[#0F2042] px-2 py-1 rounded-md text-white select-none pointer-events-none whitespace-nowrap shadow-xs tabular-nums">
-                      {item.verses}v ({item.minutes}m)
-                    </span>
-
-                    {/* Bar */}
-                    <span
-                      style={{ height: item.height }}
-                      className={`w-full rounded-xl transition-colors duration-150 block ${
-                        item.active
-                          ? "bg-[#0F2042] ring-2 ring-[#C5A059]/60"
-                          : "bg-[#EAE3D5] group-hover:bg-[#D6CFC2]"
-                      }`}
-                    />
-
-                    {/* Day Label */}
-                    <span
-                      className={`text-xs font-semibold ${
-                        item.active ? "text-[#0F2042] font-bold" : "text-[#64748B]"
-                      }`}
-                    >
-                      {item.day}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-black/8 text-xs text-[#475569]">
-              <span className="flex items-center gap-2">
-                <span aria-hidden="true" className="w-2 h-2 rounded-full bg-[#0F2042]" />
-                Peak study day: Thursday (85 mins observed)
-              </span>
-              <Link
-                href="/notebook"
-                className="text-xs font-semibold text-[#855E1B] hover:text-[#0F2042] hover:underline flex items-center gap-1 transition-colors duration-150"
+              <Button
+                variant="soft"
+                size="sm"
+                onClick={() => void fetchDailyVerse()}
               >
-                <span>View All Notes</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </Link>
+                <RefreshIcon className="w-3.5 h-3.5" />
+                <span>Retry</span>
+              </Button>
             </div>
-          </div>
-
-          {/* Right Card: Current Inductive Focus & SPACEPETS */}
-          <div className="lg:col-span-5 rounded-3xl surface-elevated p-6 sm:p-7 flex flex-col justify-between space-y-4">
-            <div className="space-y-3.5">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-xl sm:text-2xl font-serif font-bold text-[#0F2042] tracking-tight">
-                  {t("dashboard.activeCardTitle", "Current Study Focus")}
-                </h2>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#FAF5E4] text-[#855E1B] border border-[#C5A059]/35 shrink-0">
-                  Philippians 1:3–6
+          ) : (
+            <div className="rounded-2xl surface-card border-l-4 border-l-[#C5A059] p-5 sm:p-6 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#FAF5E4] text-[#855E1B] border border-[#C5A059]/35">
+                  <SparklesIcon className="w-3 h-3 text-[#9E7324]" />
+                  <span>Verse of the Day</span>
+                </span>
+                <span className="text-[11px] font-medium text-[#64748B]">
+                  {dailyVerse.translation}
                 </span>
               </div>
 
-              {/* Scripture Excerpt */}
-              <div className="p-4 rounded-xl bg-[#FAF7F2] border border-black/8">
-                <p className="text-xs sm:text-sm scripture-text text-[#161B26] italic leading-relaxed">
-                  &ldquo;He who began a good work in you will complete it until the day of Jesus Christ.&rdquo;
-                </p>
-                <div className="mt-2.5 flex items-center justify-between text-[11px] text-[#64748B]">
-                  <span>Author: Paul • c. AD 61</span>
-                  <span className="text-[#855E1B] font-semibold">ESV / WEB</span>
-                </div>
-              </div>
+              <blockquote className="scripture-text text-base sm:text-lg text-[#161B26] leading-relaxed">
+                &ldquo;{dailyVerse.text}&rdquo;
+              </blockquote>
 
-              {/* SPACEPETS Points Tracker */}
-              <div className="space-y-2 pt-1">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-[#0F2042] flex items-center gap-1.5">
-                    <Tag className="w-3.5 h-3.5 text-[#855E1B]" />
-                    <span>SPACEPETS Inductive Applications</span>
-                  </span>
-                  <span className="text-[11px] font-mono font-semibold text-[#855E1B] tabular-nums">
-                    {activeSpacepetsCount} Applied
-                  </span>
-                </div>
-
-                <div className="space-y-1.5 max-h-36 overflow-y-auto overscroll-contain pr-1">
-                  {SPACEPETS_ITEMS.slice(0, 4).map((item) => (
-                    <div
-                      key={item.letter + item.title}
-                      className={`p-2.5 rounded-xl text-xs flex items-center justify-between gap-2 border ${
-                        item.highlighted
-                          ? "bg-[#FAF5E4] border-[#C5A059]/45 text-[#0F2042] font-medium"
-                          : "bg-[#FAF7F2] border-black/6 text-[#475569]"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 truncate">
-                        <span className="w-5 h-5 rounded-md bg-white border border-[#C5A059]/35 text-[#855E1B] font-mono font-bold text-[10px] flex items-center justify-center shrink-0">
-                          {item.letter}
-                        </span>
-                        <span className="truncate text-[11px]">{item.example}</span>
-                      </div>
-                      {item.highlighted && (
-                        <Check className="w-3.5 h-3.5 text-[#855E1B] shrink-0" />
-                      )}
-                    </div>
-                  ))}
-                </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <span className="text-xs font-bold text-[#0F2042]">
+                  — {dailyVerse.reference}
+                </span>
+                <Link
+                  href={`/study/${dailyVerse.bookSlug}/${dailyVerse.chapterNumber}`}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#855E1B] hover:text-[#0F2042] transition-colors"
+                >
+                  <span>Study this chapter</span>
+                  <ArrowRightIcon className="w-3.5 h-3.5" />
+                </Link>
               </div>
             </div>
+          )}
+        </section>
 
-            {/* Launch Studio Action */}
-            <div className="pt-2">
-              <Link
-                href={`/study/${activeStudy.bookSlug}/${activeStudy.chapterNumber}`}
-                className="w-full min-h-[44px] py-3 rounded-xl bg-[#0F2042] hover:bg-[#1A2F5A] text-white font-semibold text-xs shadow-sm flex items-center justify-center gap-2 transition-[background-color,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer"
+        {/* 3. CONTINUE WHERE YOU LEFT OFF (HERO CARD) */}
+        <section aria-label="Continue studying">
+          {studiesLoading ? (
+            <div className="rounded-3xl surface-elevated p-6 sm:p-8 animate-pulse space-y-4">
+              <div className="h-4 w-40 rounded bg-[#EAE3D5]" />
+              <div className="h-8 w-56 rounded-xl bg-[#EAE3D5]" />
+              <div className="h-4 w-3/4 rounded bg-[#EAE3D5]/75" />
+              <div className="h-11 w-40 rounded-xl bg-[#EAE3D5]" />
+            </div>
+          ) : studiesError ? (
+            <div className="rounded-3xl surface-elevated p-6 sm:p-8 border border-rose-200 bg-rose-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <AlertCircleIcon className="w-5 h-5 text-rose-700 shrink-0 mt-0.5" />
+                <div>
+                  <h2 className="text-base font-bold text-[#0F2042]">
+                    Couldn&apos;t load your studies
+                  </h2>
+                  <p className="text-xs text-[#475569] mt-0.5">{studiesError}</p>
+                </div>
+              </div>
+              <Button
+                variant="primary"
+                size="md"
+                onClick={retry}
+                className="shrink-0"
               >
-                <Sparkles className="w-4 h-4 text-[#F3E5AB]" />
-                <span>{t("dashboard.openStudio", "Open in Studio")}</span>
-              </Link>
+                <RefreshIcon className="w-3.5 h-3.5 text-[#F3E5AB]" />
+                <span>Retry</span>
+              </Button>
+            </div>
+          ) : latestStudy ? (
+            <div className="rounded-3xl surface-elevated p-6 sm:p-8 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#855E1B]">
+                  Continue Where You Left Off
+                </span>
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                      latestStudy.status === "completed"
+                        ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                        : "bg-amber-50 text-amber-800 border-amber-200"
+                    }`}
+                  >
+                    {latestStudy.status === "completed" ? "Completed" : "In Progress"}
+                  </span>
+                  <span className="text-xs text-[#64748B]">
+                    {formatRelativeTime(latestStudy.updatedAt)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <h2 className="text-2xl sm:text-3xl font-serif font-bold text-[#0F2042]">
+                  {latestStudy.bookName} {latestStudy.chapterNumber}
+                </h2>
+                <p className="text-xs font-medium text-[#64748B]">
+                  {latestStudy.mode === "guided"
+                    ? "Step-by-Step Guided Study"
+                    : "Full Exegetical Analysis"}
+                </p>
+                {latestStudy.keyTakeaway && (
+                  <p className="text-sm text-[#475569] italic bg-[#FAF7F2] p-3.5 rounded-xl border border-black/8 mt-2">
+                    &ldquo;{latestStudy.keyTakeaway}&rdquo;
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <Button
+                  href={`/study/${latestStudy.bookSlug}/${latestStudy.chapterNumber}`}
+                  variant="primary"
+                  size="md"
+                  hasTrailingIcon
+                >
+                  <span>Resume Study</span>
+                  <ArrowRightIcon className="w-4 h-4 text-[#F3E5AB]" />
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-3xl surface-elevated p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+              <div className="space-y-2 max-w-xl">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#855E1B]">
+                  Begin Your Study
+                </span>
+                <h2 className="text-2xl font-serif font-bold text-[#0F2042]">
+                  Start your first inductive study
+                </h2>
+                <p className="text-sm text-[#475569] leading-relaxed">
+                  Open any book in the Bible Reader or step into our guided Philippians 1 study to save observations, Strong&apos;s notes, and SPACEPETS takeaways.
+                </p>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+                <Button href="/bible" variant="primary" size="md">
+                  <BookOpenIcon className="w-4 h-4 text-[#F3E5AB]" />
+                  <span>Open Bible Reader</span>
+                </Button>
+                <Button
+                  href="/study/philippians/1"
+                  variant="outline"
+                  size="md"
+                  hasTrailingIcon
+                >
+                  <span>Try Philippians 1</span>
+                  <ArrowRightIcon className="w-3.5 h-3.5 text-[#855E1B]" />
+                </Button>
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* 4. THREE REAL COMPUTED STAT TILES */}
+        <section aria-label="Study progress summary" className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {/* Streak */}
+          <div className="rounded-2xl surface-card p-5 flex flex-col justify-between min-h-[124px]">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-[#475569]">Study Streak</span>
+              <div className="w-8 h-8 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-800">
+                <FlameIcon className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="pt-2">
+              <div className="text-2xl sm:text-3xl font-extrabold text-[#0F2042] tabular-nums">
+                {stats.streakDays} {stats.streakDays === 1 ? "day" : "days"}
+              </div>
+              <span className="text-[11px] font-medium text-[#64748B] mt-0.5 block">
+                {stats.streakDays > 0
+                  ? "Consecutive days active"
+                  : "Start a study to begin your streak"}
+              </span>
             </div>
           </div>
-        </div>
 
-        {/* 4. BOTTOM SECTION: Scripture Library Explorer (66 Books) */}
-        <div className="rounded-3xl surface-elevated p-6 sm:p-8 space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <Library className="w-5 h-5 text-[#855E1B]" />
-                <h2 className="text-xl sm:text-2xl font-serif font-bold text-[#0F2042] tracking-tight">
-                  {t("dashboard.scriptureLibrary", "Scripture Library (66 Books)")}
-                </h2>
+          {/* Chapters Completed */}
+          <div className="rounded-2xl surface-card p-5 flex flex-col justify-between min-h-[124px]">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-[#475569]">Chapters Completed</span>
+              <div className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700">
+                <CheckCircleIcon className="w-4 h-4" />
               </div>
-              <p className="text-xs text-[#475569] mt-0.5">
-                {t(
-                  "dashboard.scriptureLibrarySub",
-                  "Select any biblical book to begin observation, cross-referencing, and hermeneutical study."
-                )}
-              </p>
             </div>
+            <div className="pt-2">
+              <div className="text-2xl sm:text-3xl font-extrabold text-[#0F2042] tabular-nums">
+                {stats.completedCount}
+              </div>
+              <span className="text-[11px] font-medium text-[#64748B] mt-0.5 block tabular-nums">
+                {stats.inProgressCount} in progress
+              </span>
+            </div>
+          </div>
 
+          {/* SPACEPETS Applied */}
+          <div className="rounded-2xl surface-card p-5 flex flex-col justify-between min-h-[124px]">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-[#475569]">SPACEPETS Applied</span>
+              <div className="w-8 h-8 rounded-lg bg-[#FAF5E4] border border-[#C5A059]/40 flex items-center justify-center text-[#855E1B]">
+                <BookmarkCheckIcon className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="pt-2">
+              <div className="text-2xl sm:text-3xl font-extrabold text-[#0F2042] tabular-nums">
+                {stats.totalSpacepetsApplied}
+              </div>
+              <span className="text-[11px] font-medium text-[#64748B] mt-0.5 block">
+                Personal application notes
+              </span>
+            </div>
+          </div>
+        </section>
+
+        {/* 5. REAL 7-DAY STUDY ACTIVITY STRIP */}
+        <section
+          aria-label="7-day study activity"
+          className="rounded-2xl surface-card p-5 sm:p-6 space-y-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <CalendarDaysIcon className="w-4 h-4 text-[#855E1B]" />
+              <h2 className="text-sm font-bold text-[#0F2042]">
+                Last 7 Days Activity
+              </h2>
+            </div>
+            <span className="text-xs text-[#64748B]">
+              Study sessions recorded per day
+            </span>
+          </div>
+
+          <div className="h-28 flex items-end justify-between gap-2 sm:gap-4 pt-4">
+            {stats.weeklyActivity.map((day) => {
+              const heightPercent =
+                day.count === 0 ? 10 : Math.max(22, Math.round((day.count / maxWeeklyCount) * 100));
+
+              return (
+                <button
+                  key={day.dateKey}
+                  type="button"
+                  aria-label={`${day.dayLabel} (${day.dateKey}): ${day.count} ${
+                    day.count === 1 ? "study" : "studies"
+                  }`}
+                  className="flex-1 flex flex-col items-center gap-2 h-full justify-end group cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F2042] rounded-lg"
+                >
+                  <span className="opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150 text-[10px] font-semibold bg-[#0F2042] text-white px-2 py-0.5 rounded whitespace-nowrap pointer-events-none tabular-nums">
+                    {day.count} {day.count === 1 ? "study" : "studies"}
+                  </span>
+
+                  <span
+                    style={{ height: `${heightPercent}%` }}
+                    className={`w-full max-w-[44px] rounded-lg transition-colors duration-150 block ${
+                      day.count === 0
+                        ? "bg-[#EAE3D5]/70"
+                        : day.isToday
+                        ? "bg-[#0F2042] ring-2 ring-[#C5A059]/60"
+                        : "bg-[#9E7324] group-hover:bg-[#855E1B]"
+                    }`}
+                  />
+
+                  <span
+                    className={`text-[11px] font-semibold ${
+                      day.isToday ? "text-[#0F2042] font-bold" : "text-[#64748B]"
+                    }`}
+                  >
+                    {day.dayLabel}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* 6. RECENT STUDIES (UP TO 3) */}
+        <section aria-label="Recent studies" className="rounded-2xl surface-card p-5 sm:p-6 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-[#0F2042]">Recent Studies</h2>
             <Link
-              href="/bible"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#855E1B] hover:text-[#0F2042] hover:underline transition-colors duration-150"
+              href="/notebook"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#855E1B] hover:text-[#0F2042] transition-colors"
             >
-              <span>Explore Entire Bible Reader</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <span>View all in Notebook</span>
+              <ChevronRightIcon className="w-3.5 h-3.5" />
             </Link>
           </div>
 
-          {/* Search & Testament Filters */}
-          <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
-            <div className="relative flex-1 w-full">
-              <label htmlFor="dashboard-book-search" className="sr-only">
-                Search Bible books
-              </label>
-              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B]" />
-              <input
-                id="dashboard-book-search"
-                type="search"
-                placeholder="Search Bible books by name, genre, or author (e.g. Genesis, Romans, Paul)..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full min-h-[44px] pl-10 pr-4 py-2.5 rounded-xl bg-[#FAF7F2] border border-black/15 text-xs text-[#161B26] placeholder:text-[#64748B] focus:outline-none focus:border-[#0F2042] transition-colors"
-              />
+          {studiesLoading ? (
+            <div className="space-y-2.5 animate-pulse">
+              {[0, 1].map((i) => (
+                <div key={i} className="h-14 rounded-xl bg-[#FAF7F2]" />
+              ))}
             </div>
-
-            {/* Filter Tabs */}
-            <div
-              role="tablist"
-              aria-label="Filter by testament"
-              className="flex items-center gap-1 bg-[#FAF7F2] p-1 rounded-xl border border-black/8 shrink-0 overflow-x-auto"
-            >
-              {(["ALL", "OT", "NT"] as const).map((filter) => {
-                const isActive = selectedFilter === filter;
-                return (
-                  <button
-                    key={filter}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    onClick={() => setSelectedFilter(filter)}
-                    className={`relative min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-150 cursor-pointer shrink-0 ${
-                      isActive ? "text-white" : "text-[#475569] hover:text-[#0F2042]"
-                    }`}
-                  >
-                    {isActive && (
-                      <motion.div
-                        layoutId="dashboard-testament-pill"
-                        className="absolute inset-0 bg-[#0F2042] rounded-lg shadow-xs"
-                        transition={{ type: "spring", duration: 0.4, bounce: 0 }}
-                      />
-                    )}
-                    <span className="relative z-10 tabular-nums">
-                      {filter === "ALL"
-                        ? `${t("common.all", "All")} (66)`
-                        : filter === "OT"
-                        ? `${t("common.ot", "Old Testament")} (39)`
-                        : `${t("common.nt", "New Testament")} (27)`}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Books Grid */}
-          {filteredBooks.length === 0 ? (
-            <div className="rounded-2xl bg-[#FAF7F2] border border-black/8 p-8 text-center space-y-2">
-              <p className="text-sm font-semibold text-[#0F2042]">
-                No books match &ldquo;{searchQuery}&rdquo;
-              </p>
-              <p className="text-xs text-[#475569]">
-                Try searching for another book title, author, or literary genre, or reset your filter.
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery("");
-                  setSelectedFilter("ALL");
-                }}
-                className="mt-2 inline-flex items-center px-4 py-2 rounded-xl bg-white border border-black/10 text-xs font-semibold text-[#0F2042] hover:bg-[#F3EFE6] transition-colors cursor-pointer"
-              >
-                Reset Search
-              </button>
-            </div>
+          ) : recentStudies.length === 0 ? (
+            <p className="text-xs text-[#64748B] py-2">
+              Your recent chapter studies will appear here as soon as you save notes in Study Studio or the Bible Reader.
+            </p>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredBooks.slice(0, 9).map((book) => (
-                <div
-                  key={book.slug}
-                  className="rounded-2xl bg-[#FAF7F2] border border-black/8 hover:border-[#C5A059]/50 hover:bg-white p-5 transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:shadow-sm flex flex-col justify-between group"
+            <div className="space-y-2">
+              {recentStudies.map((study) => (
+                <Link
+                  key={study.id}
+                  href={`/study/${study.bookSlug}/${study.chapterNumber}`}
+                  className="min-h-[52px] flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#FAF7F2] hover:bg-[#F3EFE6] border border-black/6 transition-colors duration-150 group"
                 >
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-mono font-semibold text-[#855E1B] tabular-nums">
-                        {book.testament === "NT" ? "New Testament" : "Old Testament"} • {book.chaptersCount} Chs
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm font-bold text-[#0F2042] group-hover:text-[#855E1B] transition-colors">
+                        {study.bookName} {study.chapterNumber}
                       </span>
                       <span
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${book.genreBg} ${book.genreColor} border ${book.genreBorder}`}
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                          study.status === "completed"
+                            ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                            : "bg-amber-50 text-amber-800 border-amber-200"
+                        }`}
                       >
-                        {book.genre.split("/")[0].trim()}
+                        {study.status === "completed" ? "Completed" : "In Progress"}
                       </span>
                     </div>
-
-                    <div>
-                      <h3 className="text-lg font-bold text-[#0F2042] group-hover:text-[#855E1B] transition-colors duration-150">
-                        {book.name}
-                      </h3>
-                      <p className="text-xs text-[#475569] mt-1 line-clamp-2 leading-relaxed">
-                        {book.purpose}
-                      </p>
-                    </div>
-
-                    <div className="p-3 rounded-xl bg-white border border-black/8 text-[11px] text-[#475569]">
-                      <span className="font-bold text-[#0F2042] block mb-0.5">
-                        Inductive Reading Rule:
-                      </span>
-                      <p className="line-clamp-2">{book.readingTip}</p>
-                    </div>
+                    <p className="text-[11px] text-[#64748B] mt-0.5">
+                      {study.mode === "guided" ? "Guided Study" : "Full Analysis"} •{" "}
+                      {formatRelativeTime(study.updatedAt)}
+                    </p>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 pt-4 mt-4 border-t border-black/8">
-                    <Link
-                      href={`/books/${book.slug}`}
-                      className="min-h-[36px] text-xs font-semibold text-[#475569] hover:text-[#0F2042] flex items-center gap-1 transition-colors duration-150"
-                    >
-                      <span>Overview</span>
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </Link>
-
-                    <Link
-                      href={`/study/${book.slug}/1`}
-                      className="min-h-[36px] inline-flex items-center px-3.5 py-1.5 rounded-xl bg-[#0F2042] hover:bg-[#1A2F5A] text-white text-xs font-semibold transition-[background-color,transform] duration-150 ease-out active:scale-[0.96] shadow-xs"
-                    >
-                      Study Ch 1
-                    </Link>
-                  </div>
-                </div>
+                  <ChevronRightIcon className="w-4 h-4 text-[#64748B] group-hover:text-[#0F2042] shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" />
+                </Link>
               ))}
             </div>
           )}
-
-          {filteredBooks.length > 9 && (
-            <div className="text-center pt-2">
-              <Link
-                href="/bible"
-                className="min-h-[44px] inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#FAF7F2] hover:bg-[#F3EFE6] text-[#0F2042] border border-black/10 text-xs font-semibold transition-[background-color,transform] duration-150 ease-out active:scale-[0.96]"
-              >
-                <span>View all {filteredBooks.length} books in the Bible Reader</span>
-                <ChevronRight className="w-4 h-4 text-[#855E1B]" />
-              </Link>
-            </div>
-          )}
-        </div>
+        </section>
       </div>
     </AppLayout>
   );

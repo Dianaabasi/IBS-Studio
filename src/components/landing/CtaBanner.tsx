@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { LogIn, Sparkles, ArrowRight, UserPlus } from "lucide-react";
+import { LogInIcon, SparklesIcon, ArrowRightIcon, UserPlusIcon } from "@/components/ui/icons";
+import { Button } from "@/components/ui/Button";
 import { AuthModal } from "@/components/auth/AuthModal";
 
 export function CtaBanner() {
@@ -37,7 +38,7 @@ export function CtaBanner() {
                 </div>
 
                 <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#FAF5E4] border border-[#C5A059]/40 text-xs font-semibold text-[#855E1B]">
-                  <Sparkles className="w-3.5 h-3.5 text-[#9E7324]" />
+                  <SparklesIcon className="w-3.5 h-3.5 text-[#9E7324]" />
                   <span>Begin Your Study Journey</span>
                 </div>
               </div>
@@ -52,24 +53,27 @@ export function CtaBanner() {
               </p>
 
               <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 pt-3">
-                <button
-                  type="button"
+                <Button
+                  variant="framed"
+                  size="lg"
+                  hasTrailingIcon
                   onClick={() => openAuth("signin")}
-                  className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 ps-8 pe-7 py-3.5 rounded-xl bg-[#0F2042] hover:bg-[#1A2F5A] text-white font-semibold text-base shadow-md transition-[background-color,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer"
+                  className="w-full sm:w-auto"
                 >
-                  <LogIn className="w-4 h-4 text-[#F3E5AB]" />
+                  <LogInIcon className="w-4 h-4 text-[#F3E5AB]" />
                   <span>Sign In</span>
-                  <ArrowRight className="w-4 h-4 ml-0.5 text-[#F3E5AB]" />
-                </button>
+                  <ArrowRightIcon className="w-4 h-4 ml-0.5 text-[#F3E5AB]" />
+                </Button>
 
-                <button
-                  type="button"
+                <Button
+                  variant="outline"
+                  size="lg"
                   onClick={() => openAuth("register")}
-                  className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl bg-[#FAF7F2] hover:bg-[#F3EFE6] text-[#161B26] border border-black/12 font-semibold text-base transition-[background-color,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer"
+                  className="w-full sm:w-auto"
                 >
-                  <UserPlus className="w-4 h-4 text-[#855E1B]" />
+                  <UserPlusIcon className="w-4 h-4 text-[#855E1B]" />
                   <span>Create Account</span>
-                </button>
+                </Button>
               </div>
             </div>
           </div>

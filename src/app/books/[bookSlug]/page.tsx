@@ -5,16 +5,17 @@ import Link from "next/link";
 import { AppLayout } from "@/components/app/AppLayout";
 import { getBookBySlug, BOOKS_CATALOG } from "@/lib/bible-data/books-catalog";
 import {
-  BookOpen,
-  ArrowRight,
-  Calendar,
-  User,
-  Compass,
-  CheckCircle2,
-  ArrowLeft,
-  ListOrdered,
-  Lightbulb,
-} from "lucide-react";
+  BookOpenIcon,
+  ArrowRightIcon,
+  CalendarIcon,
+  UserIcon,
+  CompassIcon,
+  CheckCircleIcon,
+  ArrowLeftIcon,
+  ListOrderedIcon,
+  LightbulbIcon,
+} from "@/components/ui/icons";
+import { Button } from "@/components/ui/Button";
 
 interface BookPageProps {
   params: Promise<{ bookSlug: string }>;
@@ -36,7 +37,7 @@ export default function BookOverviewPage({ params }: BookPageProps) {
             href="/dashboard"
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#475569] hover:text-[#0F2042] transition-colors duration-150"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeftIcon className="w-3.5 h-3.5" />
             <span>Back to Study Dashboard</span>
           </Link>
         </div>
@@ -79,7 +80,7 @@ export default function BookOverviewPage({ params }: BookPageProps) {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-black/8 text-xs">
               <div className="flex items-start gap-2.5">
                 <div className="w-7 h-7 rounded-lg bg-[#FAF5E4] border border-[#C5A059]/35 flex items-center justify-center text-[#855E1B] shrink-0 mt-0.5">
-                  <User className="w-3.5 h-3.5" />
+                  <UserIcon className="w-3.5 h-3.5" />
                 </div>
                 <div>
                   <span className="text-[#64748B] block text-[11px] font-semibold">Author</span>
@@ -89,7 +90,7 @@ export default function BookOverviewPage({ params }: BookPageProps) {
 
               <div className="flex items-start gap-2.5">
                 <div className="w-7 h-7 rounded-lg bg-[#FAF5E4] border border-[#C5A059]/35 flex items-center justify-center text-[#855E1B] shrink-0 mt-0.5">
-                  <Calendar className="w-3.5 h-3.5" />
+                  <CalendarIcon className="w-3.5 h-3.5" />
                 </div>
                 <div>
                   <span className="text-[#64748B] block text-[11px] font-semibold">Date Written</span>
@@ -99,7 +100,7 @@ export default function BookOverviewPage({ params }: BookPageProps) {
 
               <div className="flex items-start gap-2.5">
                 <div className="w-7 h-7 rounded-lg bg-[#FAF5E4] border border-[#C5A059]/35 flex items-center justify-center text-[#855E1B] shrink-0 mt-0.5">
-                  <Compass className="w-3.5 h-3.5" />
+                  <CompassIcon className="w-3.5 h-3.5" />
                 </div>
                 <div>
                   <span className="text-[#64748B] block text-[11px] font-semibold">Historical Setting</span>
@@ -116,7 +117,7 @@ export default function BookOverviewPage({ params }: BookPageProps) {
           <div className="lg:col-span-5 rounded-3xl surface-elevated p-6 sm:p-7 flex flex-col justify-between">
             <div className="space-y-4">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-xs font-semibold">
-                <Lightbulb className="w-3.5 h-3.5 text-amber-700" />
+                <LightbulbIcon className="w-3.5 h-3.5 text-amber-700" />
                 <span>Genre-Specific Inductive Rule</span>
               </div>
 
@@ -130,36 +131,39 @@ export default function BookOverviewPage({ params }: BookPageProps) {
 
               <div className="space-y-2.5 text-xs text-[#475569]">
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#855E1B] shrink-0" />
+                  <CheckCircleIcon className="w-4 h-4 text-[#855E1B] shrink-0" />
                   <span>Avoid allegorizing direct commands or historical facts.</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#855E1B] shrink-0" />
+                  <CheckCircleIcon className="w-4 h-4 text-[#855E1B] shrink-0" />
                   <span>Consult original Greek &amp; Hebrew keywords for precise context.</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#855E1B] shrink-0" />
+                  <CheckCircleIcon className="w-4 h-4 text-[#855E1B] shrink-0" />
                   <span>Apply through the 9-lens SPACEPETS framework.</span>
                 </div>
               </div>
             </div>
 
             <div className="pt-6">
-              <Link
+              <Button
                 href={`/study/${book.slug}/1`}
-                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 py-3 ps-5 pe-4 rounded-xl bg-[#0F2042] hover:bg-[#1A2F5A] text-white font-semibold text-xs shadow-sm transition-[background-color,transform] duration-150 ease-out active:scale-[0.96]"
+                variant="primary"
+                size="md"
+                fullWidth
+                hasTrailingIcon
               >
-                <BookOpen className="w-4 h-4 text-[#F3E5AB]" />
+                <BookOpenIcon className="w-4 h-4 text-[#F3E5AB]" />
                 <span>Launch Chapter 1 Studio</span>
-                <ArrowRight className="w-3.5 h-3.5 text-[#F3E5AB]" />
-              </Link>
+                <ArrowRightIcon className="w-3.5 h-3.5 text-[#F3E5AB]" />
+              </Button>
             </div>
           </div>
 
           {/* Book Outline */}
           <div className="lg:col-span-7 rounded-3xl surface-elevated p-6 sm:p-7">
             <h2 className="text-base font-bold text-[#0F2042] mb-4 flex items-center gap-2">
-              <ListOrdered className="w-4 h-4 text-[#855E1B]" />
+              <ListOrderedIcon className="w-4 h-4 text-[#855E1B]" />
               <span>Theological Structure &amp; Outline</span>
             </h2>
 
@@ -241,17 +245,16 @@ export default function BookOverviewPage({ params }: BookPageProps) {
                   </div>
 
                   <div className="flex items-center gap-2 pt-3 border-t border-black/8">
-                    <Link
+                    <Button
                       href={`/study/${book.slug}/${chNum}`}
-                      className={`w-full min-h-[40px] py-2 ps-3.5 pe-3 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-[background-color,transform] duration-150 ease-out active:scale-[0.96] ${
-                        isCh1
-                          ? "bg-[#0F2042] hover:bg-[#1A2F5A] text-white shadow-xs"
-                          : "bg-[#FAF7F2] hover:bg-[#F3EFE6] text-[#0F2042] border border-black/10"
-                      }`}
+                      variant={isCh1 ? "primary" : "soft"}
+                      size="sm"
+                      fullWidth
+                      hasTrailingIcon
                     >
                       <span>{isCh1 ? "Resume Study" : "Start Study"}</span>
-                      <ArrowRight className={`w-3.5 h-3.5 ${isCh1 ? "text-[#F3E5AB]" : "text-[#855E1B]"}`} />
-                    </Link>
+                      <ArrowRightIcon className={`w-3.5 h-3.5 ${isCh1 ? "text-[#F3E5AB]" : "text-[#855E1B]"}`} />
+                    </Button>
                   </div>
                 </div>
               );

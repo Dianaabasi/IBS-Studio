@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { HelpCircle, ChevronDown } from "lucide-react";
+import { HelpCircleIcon, ChevronDownIcon } from "@/components/ui/icons";
 
 export function FaqSection() {
   const faqs = [
@@ -37,7 +37,7 @@ export function FaqSection() {
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-10 sm:mb-14 space-y-3">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAF5E4] border border-[#C5A059]/40 text-xs font-semibold text-[#855E1B]">
-            <HelpCircle className="w-3.5 h-3.5 text-[#9E7324]" />
+            <HelpCircleIcon className="w-3.5 h-3.5 text-[#9E7324]" />
             <span>Common Questions</span>
           </div>
           <h2 className="text-2xl sm:text-4xl font-extrabold text-[#0F2042] tracking-tight">
@@ -64,7 +64,7 @@ export function FaqSection() {
                   <span className="text-sm sm:text-base font-semibold text-[#0F2042]">
                     {faq.q}
                   </span>
-                  <ChevronDown
+                  <ChevronDownIcon
                     aria-hidden="true"
                     className={`w-5 h-5 text-[#855E1B] shrink-0 transition-transform duration-200 ease-out ${
                       isOpen ? "rotate-180" : ""

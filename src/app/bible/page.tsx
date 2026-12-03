@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, useRef, useMemo, useCallback } from "react";
+import { useEffect, useState, useRef, useMemo } from "react";
 import { AppLayout } from "@/components/app/AppLayout";
+import { useAuth } from "@/context/AuthContext";
 import {
   ALL_BIBLE_BOOKS,
   BookMetadata,
@@ -9,46 +10,49 @@ import {
 } from "@/lib/bible-data/books-catalog";
 import {
   TranslationId,
-  SUPPORTED_TRANSLATIONS,
-  CURATED_TRANSLATION_TEXTS,
-  adaptVerseText,
+  normalizeTranslationId,
 } from "@/lib/bible-data/translations";
 import {
   getChapterTools,
   ChapterToolsData,
 } from "@/lib/bible-data/bible-tools";
+import { getStudy, saveStudy } from "@/lib/storage/studies-repo";
 import {
-  getLocalUserStudies,
-  saveLocalUserStudy,
-  UserStudyNote,
-} from "@/lib/storage/user-studies";
+  getUserProfilePrefs,
+  type AudioSpeedOption,
+} from "@/lib/storage/profile-repo";
 import {
-  ArrowLeft,
-  Search,
-  Bookmark,
-  ChevronDown,
-  ChevronUp,
-  Volume2,
-  Square,
-  Type,
-  Copy,
-  Check,
-  X,
-  Info,
-  BookOpen,
-  MessageSquare,
-  Landmark,
-  Sparkles,
-  ChevronLeft,
-  ChevronRight,
-  MoreVertical,
-  Send,
-  Loader2,
-  Save,
-  HelpCircle,
-  SkipForward,
-  SkipBack,
-} from "lucide-react";
+  DEFAULT_AUDIO_VOICE,
+  getAudioVoiceById,
+  type AudioVoiceId,
+} from "@/lib/bible-data/audio-voices";
+import { useChapterBookmarks } from "@/hooks/useChapterBookmarks";
+import { useBibleAudio } from "@/hooks/useBibleAudio";
+import { BibleIndexView } from "@/components/bible/BibleIndexView";
+import { BibleBookView } from "@/components/bible/BibleBookView";
+import { BibleToolsPanel } from "@/components/bible/BibleToolsPanel";
+import { BibleTranslationModal } from "@/components/bible/BibleTranslationModal";
+import {
+  AlertCircleIcon,
+  ArrowLeftIcon,
+  BookmarkIcon,
+  VolumeIcon,
+  SquareIcon,
+  TypeIcon,
+  CopyIcon,
+  CheckIcon,
+  XIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  LoaderIcon,
+  MoreVerticalIcon,
+  PauseIcon,
+  PlayIcon,
+  SkipForwardIcon,
+  SkipBackIcon,
+} from "@/components/ui/icons";
+import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
 
 type ViewMode = "index" | "book" | "reader";
 
@@ -61,26 +65,32 @@ const STOP_WORDS = new Set([
   "so", "some", "her", "would", "make", "like", "him", "into", "time", "has",
   "look", "two", "more", "go", "see", "no", "way", "could", "my", "than", "first",
   "water", "been", "call", "who", "oil", "its", "now", "find", "down", "day",
-  "did", "get", "come", "made", "may", "part"
+  "did", "get", "come", "made", "may", "part",
 ]);
 
 export default function BiblePage() {
+  const { user } = useAuth();
+
   // Navigation & Core State
   const [viewMode, setViewMode] = useState<ViewMode>("index");
   const [selectedBookSlug, setSelectedBookSlug] = useState<string>("genesis");
   const [selectedChapter, setSelectedChapter] = useState<number>(1);
   const [translation, setTranslation] = useState<TranslationId>("KJV");
 
-  // Screen 1: Index Filters
+  // Screen 1: Index Filters & Chapter Bookmarks
   const [indexFilter, setIndexFilter] = useState<"ALL" | "OT" | "NT" | "SAVED">("ALL");
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [savedBooks] = useState<string[]>(["genesis", "psalms", "john", "romans", "philippians"]);
+  const {
+    bookmarks: bookmarkedChapters,
+    isChapterBookmarked,
+    toggleChapterBookmark,
+  } = useChapterBookmarks();
 
   // Screen 2: Book Overview
   const [isBookIntroOpen, setIsBookIntroOpen] = useState(true);
 
-  // Screen 3: Tools Panel (Only: intro, ibs, commentary, context)
+  // Screen 3: Tools Panel
   const [isToolsPanelOpen, setIsToolsPanelOpen] = useState(true);
   const [activeToolTab, setActiveToolTab] = useState<"intro" | "ibs" | "commentary" | "context">("commentary");
   const [commentarySubTab, setCommentarySubTab] = useState<"exposition" | "notes" | "ubf" | "tyndale">("exposition");
@@ -92,29 +102,44 @@ export default function BiblePage() {
   const [fontSize, setFontSize] = useState<"sm" | "base" | "lg" | "xl">("base");
   const [fontFamily, setFontFamily] = useState<"serif" | "sans">("serif");
   const [lineSpacing] = useState<"normal" | "relaxed" | "loose">("relaxed");
+  const [preferredAudioSpeed, setPreferredAudioSpeed] = useState<AudioSpeedOption>(1);
+  const [preferredAudioVoice, setPreferredAudioVoice] = useState<AudioVoiceId>(
+    DEFAULT_AUDIO_VOICE
+  );
 
   // Reader interactions
   const [highlightedVerse, setHighlightedVerse] = useState<number | null>(null);
   const [copiedVerse, setCopiedVerse] = useState<number | null>(null);
-
-  // Robust Sequential Speech Synthesis (Read Aloud)
-  const [isPlayingAudio, setIsPlayingAudio] = useState(false);
-  const [isPausedAudio, setIsPausedAudio] = useState(false);
-  const [speechRate] = useState<number>(1.0);
-  const [currentlySpeakingVerse, setCurrentlySpeakingVerse] = useState<number | null>(null);
-  const currentSpeakingIndexRef = useRef<number>(0);
-  const isPlayingRef = useRef<boolean>(false);
+  const verseRefs = useRef<Record<number, HTMLDivElement | null>>({});
 
   // Scripture text loading
   const [chapterVerses, setChapterVerses] = useState<{ verse: number; text: string }[]>([]);
   const [isLoadingVerses, setIsLoadingVerses] = useState(false);
+  const [versesError, setVersesError] = useState<string | null>(null);
 
-  // Functional Tools State (IBS, Notes, AI, Context)
+  // Dual-tier Bible Audio Narration
+  const {
+    isPlaying: isPlayingAudio,
+    isPaused: isPausedAudio,
+    isBuffering: isBufferingAudio,
+    currentVerse: currentlySpeakingVerse,
+    speed: audioSpeed,
+    voice: audioVoice,
+    audioError,
+    togglePlayPause: handleTogglePlayAudio,
+    playVerse: handlePlaySpecificVerse,
+    nextVerse: handleNextSpeechVerse,
+    prevVerse: handlePrevSpeechVerse,
+    stop: stopAudio,
+    cycleSpeed: handleCycleAudioSpeed,
+    cycleVoice: handleCycleAudioVoice,
+    clearError: clearAudioError,
+  } = useBibleAudio(chapterVerses, preferredAudioSpeed, preferredAudioVoice);
+
+  // Study Tools State
   const [userObservationNote, setUserObservationNote] = useState("");
   const [isNoteSaved, setIsNoteSaved] = useState(false);
   const [spacepetsState, setSpacepetsState] = useState<Record<string, { applied: boolean; note: string }>>({});
-  
-  // AI Interactive State
   const [aiGeneratedText, setAiGeneratedText] = useState<string | null>(null);
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [contextQuestion, setContextQuestion] = useState("");
@@ -122,40 +147,52 @@ export default function BiblePage() {
   const [isContextLoading, setIsContextLoading] = useState(false);
 
   const currentBook: BookMetadata = useMemo(() => {
-    return (
-      getBookBySlug(selectedBookSlug) ||
-      ALL_BIBLE_BOOKS.find((b) => b.slug === "genesis") ||
-      ALL_BIBLE_BOOKS[0]
-    );
+    return getBookBySlug(selectedBookSlug) || ALL_BIBLE_BOOKS[0];
   }, [selectedBookSlug]);
 
   const chapterTools: ChapterToolsData = useMemo(() => {
     return getChapterTools(currentBook.slug, selectedChapter);
   }, [currentBook.slug, selectedChapter]);
 
-  // Load user's saved notes for current chapter
+  // Load user's saved notes for current chapter from Firestore
   useEffect(() => {
-    const studies = getLocalUserStudies();
-    const existing = studies.find(
-      (s) => s.bookSlug === currentBook.slug && s.chapterNumber === selectedChapter
-    );
-    if (existing) {
-      setUserObservationNote(existing.observations?.facts || existing.keyTakeaway || "");
-      setSpacepetsState(existing.spacepetsAnswers || {});
-    } else {
+    let isMounted = true;
+    const setBlankState = () => {
       setUserObservationNote("");
-      // Default blank SPACEPETS template
       const initialSpacepets: Record<string, { applied: boolean; note: string }> = {};
       ["S", "P", "A", "C", "E", "P", "E", "T", "S"].forEach((l) => {
         initialSpacepets[l] = { applied: false, note: "" };
       });
       setSpacepetsState(initialSpacepets);
+    };
+
+    if (!user?.uid) {
+      setBlankState();
+    } else {
+      getStudy(user.uid, currentBook.slug, selectedChapter)
+        .then((existing) => {
+          if (!isMounted) return;
+          if (existing) {
+            setUserObservationNote(existing.observations?.facts || existing.keyTakeaway || "");
+            setSpacepetsState(existing.spacepetsAnswers || {});
+          } else {
+            setBlankState();
+          }
+        })
+        .catch(() => {
+          if (isMounted) setBlankState();
+        });
     }
+
     setAiGeneratedText(null);
     setContextAnswer(null);
-  }, [currentBook.slug, selectedChapter]);
 
-  // Dynamic Keyword Extraction directly from the active chapter verses
+    return () => {
+      isMounted = false;
+    };
+  }, [user?.uid, currentBook.slug, selectedChapter]);
+
+  // Dynamic Keyword Extraction from active chapter verses
   const dynamicKeywords = useMemo(() => {
     if (!chapterVerses.length) return [];
     const counts: Record<string, number> = {};
@@ -163,212 +200,115 @@ export default function BiblePage() {
     chapterVerses.forEach((v) => {
       const words = v.text
         .toLowerCase()
-        .replace(/[^\w\s]/g, "")
-        .split(/\s+/);
-
+        .replace(/[^a-z\s]/g, "")
+        .split(/\s+/)
+        .filter((w) => w.length > 3 && !STOP_WORDS.has(w));
       words.forEach((w) => {
-        if (w.length > 3 && !STOP_WORDS.has(w)) {
-          counts[w] = (counts[w] || 0) + 1;
-        }
+        counts[w] = (counts[w] || 0) + 1;
       });
     });
 
     return Object.entries(counts)
       .sort((a, b) => b[1] - a[1])
-      .slice(0, 8)
+      .slice(0, 6)
       .map(([word, occurrences]) => ({
         word: word.charAt(0).toUpperCase() + word.slice(1),
         occurrences,
       }));
   }, [chapterVerses]);
 
-  // Robust Sequential Speech Synthesis (Read Aloud) Engine
-  const stopAudio = useCallback(() => {
-    if (typeof window !== "undefined" && window.speechSynthesis) {
-      window.speechSynthesis.cancel();
-    }
-    isPlayingRef.current = false;
-    setIsPlayingAudio(false);
-    setIsPausedAudio(false);
-    setCurrentlySpeakingVerse(null);
-  }, []);
+  // Load saved reader & audio defaults from Profile preferences
+  useEffect(() => {
+    if (!user?.uid) return;
+    let isMounted = true;
+    getUserProfilePrefs(user.uid)
+      .then((prefs) => {
+        if (!isMounted || !prefs) return;
+        if (prefs.preferredTranslation) {
+          setTranslation(normalizeTranslationId(prefs.preferredTranslation));
+        }
+        if (prefs.readerFontSize) setFontSize(prefs.readerFontSize);
+        if (prefs.readerFontFamily) setFontFamily(prefs.readerFontFamily);
+        if (prefs.audioSpeed) setPreferredAudioSpeed(prefs.audioSpeed);
+        if (prefs.audioVoice) setPreferredAudioVoice(prefs.audioVoice);
+      })
+      .catch(() => {});
+    return () => {
+      isMounted = false;
+    };
+  }, [user?.uid]);
+
+  // Auto-scroll active spoken verse into view
+  useEffect(() => {
+    if (!currentlySpeakingVerse) return;
+    const node = verseRefs.current[currentlySpeakingVerse];
+    if (!node) return;
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    node.scrollIntoView({
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+      block: "nearest",
+    });
+  }, [currentlySpeakingVerse]);
 
   // Load verses when book, chapter, or translation changes
   useEffect(() => {
     let isMounted = true;
     const loadVerses = async () => {
       setIsLoadingVerses(true);
+      setVersesError(null);
 
-      // 1. Check curated texts
-      const curatedKey = `${currentBook.slug}-${selectedChapter}-${translation}`;
-      if (CURATED_TRANSLATION_TEXTS[curatedKey]) {
-        if (isMounted) {
-          setChapterVerses(CURATED_TRANSLATION_TEXTS[curatedKey]);
-          setIsLoadingVerses(false);
-        }
-        return;
-      }
-
-      // Check base KJV or generic curated
-      const baseKey = `${currentBook.slug}-${selectedChapter}-KJV`;
-      if (CURATED_TRANSLATION_TEXTS[baseKey]) {
-        const adapted = CURATED_TRANSLATION_TEXTS[baseKey].map((v) => ({
-          verse: v.verse,
-          text: adaptVerseText(v.text, translation),
-        }));
-        if (isMounted) {
-          setChapterVerses(adapted);
-          setIsLoadingVerses(false);
-        }
-        return;
-      }
-
-      // 2. Fetch live from bible-api.com
       try {
-        const transParam = translation === "KJV" ? "kjv" : "web";
-        const cleanName = encodeURIComponent(currentBook.name);
-        const res = await fetch(`https://bible-api.com/${cleanName}+${selectedChapter}?translation=${transParam}`);
-        if (res.ok) {
-          const data = await res.json();
-          if (data.verses && data.verses.length > 0) {
-            const parsed = data.verses.map((v: { verse: number; text: string }) => ({
-              verse: v.verse,
-              text: adaptVerseText(v.text.replace(/\n+/g, " ").trim(), translation),
-            }));
-            if (isMounted) {
-              setChapterVerses(parsed);
-              setIsLoadingVerses(false);
-            }
-            return;
-          }
+        const res = await fetch(
+          `/api/bible-chapter?book=${encodeURIComponent(
+            currentBook.name
+          )}&chapter=${selectedChapter}&translation=${encodeURIComponent(
+            translation
+          )}`
+        );
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
         }
+        const data = (await res.json()) as {
+          verses?: { verse: number; text: string }[];
+        };
+        if (data.verses && Array.isArray(data.verses) && data.verses.length > 0) {
+          if (isMounted) {
+            setChapterVerses(data.verses);
+            setIsLoadingVerses(false);
+          }
+          return;
+        }
+        throw new Error("Empty verses");
       } catch (err) {
-        console.warn("Live API fetch fallback triggered:", err);
-      }
-
-      // 3. Fallback generator
-      const fallbackList = Array.from({ length: 15 }, (_, i) => ({
-        verse: i + 1,
-        text: `The sacred text of ${currentBook.name} chapter ${selectedChapter}, verse ${i + 1} (${translation}).`,
-      }));
-      if (isMounted) {
-        setChapterVerses(fallbackList);
-        setIsLoadingVerses(false);
+        console.warn("Chapter fetch failed:", err);
+        if (isMounted) {
+          setChapterVerses([]);
+          setVersesError(
+            `Couldn't load ${currentBook.name} ${selectedChapter} (${translation}). Check your connection and try switching chapters or retrying.`
+          );
+          setIsLoadingVerses(false);
+        }
       }
     };
 
-    loadVerses();
+    void loadVerses();
     stopAudio();
 
     return () => {
       isMounted = false;
     };
-  }, [currentBook, selectedChapter, translation, stopAudio]);
+  }, [currentBook.name, selectedChapter, translation, stopAudio]);
 
-  const speakVerseAtIndex = useCallback(
-    (index: number) => {
-      if (typeof window === "undefined" || !window.speechSynthesis) return;
-
-      if (!isPlayingRef.current || index >= chapterVerses.length) {
-        stopAudio();
-        return;
-      }
-
-      currentSpeakingIndexRef.current = index;
-      const v = chapterVerses[index];
-      setCurrentlySpeakingVerse(v.verse);
-
-      const utterance = new SpeechSynthesisUtterance(`Verse ${v.verse}. ${v.text}`);
-      utterance.rate = speechRate;
-      utterance.pitch = 1.0;
-
-      // Select natural English voice if available
-      const voices = window.speechSynthesis.getVoices();
-      const preferredVoice = voices.find(
-        (voice) => voice.lang.startsWith("en") && !voice.name.includes("whisper")
-      );
-      if (preferredVoice) utterance.voice = preferredVoice;
-
-      utterance.onend = () => {
-        if (isPlayingRef.current) {
-          speakVerseAtIndex(index + 1);
-        }
-      };
-
-      utterance.onerror = (e) => {
-        console.warn("Speech synthesis verse error:", e);
-        if (isPlayingRef.current) {
-          speakVerseAtIndex(index + 1);
-        }
-      };
-
-      window.speechSynthesis.speak(utterance);
-    },
-    [chapterVerses, speechRate, stopAudio]
-  );
-
-  const handleTogglePlayAudio = () => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-      alert("Text-to-speech is not supported on this browser.");
-      return;
-    }
-
-    if (isPlayingAudio && !isPausedAudio) {
-      window.speechSynthesis.pause();
-      setIsPausedAudio(true);
-      return;
-    }
-
-    if (isPausedAudio) {
-      window.speechSynthesis.resume();
-      setIsPausedAudio(false);
-      return;
-    }
-
-    // Start fresh sequential speech
-    window.speechSynthesis.cancel();
-    isPlayingRef.current = true;
-    setIsPlayingAudio(true);
-    setIsPausedAudio(false);
-    speakVerseAtIndex(0);
-  };
-
-  const handleNextSpeechVerse = () => {
-    if (!isPlayingRef.current) return;
-    window.speechSynthesis.cancel();
-    const nextIdx = currentSpeakingIndexRef.current + 1;
-    if (nextIdx < chapterVerses.length) {
-      speakVerseAtIndex(nextIdx);
-    } else {
-      stopAudio();
-    }
-  };
-
-  const handlePrevSpeechVerse = () => {
-    if (!isPlayingRef.current) return;
-    window.speechSynthesis.cancel();
-    const prevIdx = Math.max(0, currentSpeakingIndexRef.current - 1);
-    speakVerseAtIndex(prevIdx);
-  };
-
-  // Clean speech synthesis on unmount
-  useEffect(() => {
-    return () => {
-      stopAudio();
-    };
-  }, [stopAudio]);
-
-  // Filter books for Screen 1 (Bible Index)
   const filteredBooks = useMemo(() => {
     return ALL_BIBLE_BOOKS.filter((b) => {
       const matchesFilter =
-        indexFilter === "ALL"
+        indexFilter === "ALL" || indexFilter === "SAVED"
           ? true
           : indexFilter === "OT"
           ? b.testament === "OT"
-          : indexFilter === "NT"
-          ? b.testament === "NT"
-          : savedBooks.includes(b.slug);
+          : b.testament === "NT";
 
       const matchesSearch =
         searchQuery.trim() === "" ||
@@ -377,34 +317,31 @@ export default function BiblePage() {
 
       return matchesFilter && matchesSearch;
     });
-  }, [indexFilter, searchQuery, savedBooks]);
+  }, [indexFilter, searchQuery]);
 
-  // Save User Observation Note to Local Storage / Studies
-  const handleSaveObservationNote = () => {
-    const studyNote: UserStudyNote = {
-      id: `study-${currentBook.slug}-${selectedChapter}`,
-      userId: "user-current",
-      bookSlug: currentBook.slug,
-      bookName: currentBook.name,
-      chapterNumber: selectedChapter,
-      status: "in-progress",
-      mode: "analysis",
-      updatedAt: new Date().toISOString(),
-      createdAt: new Date().toISOString(),
-      observations: {
-        facts: userObservationNote,
-      },
-      interpretations: {},
-      spacepetsAnswers: spacepetsState,
-      keyTakeaway: userObservationNote,
-    };
-
-    saveLocalUserStudy(studyNote);
-    setIsNoteSaved(true);
-    setTimeout(() => setIsNoteSaved(false), 2500);
+  const handleSaveObservationNote = async () => {
+    if (!user?.uid) return;
+    try {
+      await saveStudy(user.uid, {
+        bookSlug: currentBook.slug,
+        bookName: currentBook.name,
+        chapterNumber: selectedChapter,
+        status: "in-progress",
+        mode: "analysis",
+        observations: {
+          facts: userObservationNote,
+        },
+        interpretations: {},
+        spacepetsAnswers: spacepetsState,
+        keyTakeaway: userObservationNote,
+      });
+      setIsNoteSaved(true);
+      setTimeout(() => setIsNoteSaved(false), 2500);
+    } catch (err) {
+      console.error("Failed to save observation note:", err);
+    }
   };
 
-  // Toggle SPACEPETS checkbox
   const handleToggleSpacepets = (letter: string) => {
     setSpacepetsState((prev) => {
       const existing = prev[letter] || { applied: false, note: "" };
@@ -416,27 +353,23 @@ export default function BiblePage() {
         },
       };
 
-      // Auto save
-      saveLocalUserStudy({
-        id: `study-${currentBook.slug}-${selectedChapter}`,
-        userId: "user-current",
-        bookSlug: currentBook.slug,
-        bookName: currentBook.name,
-        chapterNumber: selectedChapter,
-        status: "in-progress",
-        mode: "analysis",
-        updatedAt: new Date().toISOString(),
-        createdAt: new Date().toISOString(),
-        observations: { facts: userObservationNote },
-        interpretations: {},
-        spacepetsAnswers: updated,
-      });
+      if (user?.uid) {
+        void saveStudy(user.uid, {
+          bookSlug: currentBook.slug,
+          bookName: currentBook.name,
+          chapterNumber: selectedChapter,
+          status: "in-progress",
+          mode: "analysis",
+          observations: { facts: userObservationNote },
+          interpretations: {},
+          spacepetsAnswers: updated,
+        });
+      }
 
       return updated;
     });
   };
 
-  // Update SPACEPETS custom note
   const handleSpacepetsNoteChange = (letter: string, text: string) => {
     setSpacepetsState((prev) => ({
       ...prev,
@@ -447,7 +380,6 @@ export default function BiblePage() {
     }));
   };
 
-  // Call AI Assistant for Exegesis or SPACEPETS
   const handleTriggerAiExegesis = async (mode: "explain" | "spacepets" | "ibs") => {
     setIsAiLoading(true);
     try {
@@ -475,7 +407,6 @@ export default function BiblePage() {
     }
   };
 
-  // Call AI Assistant for Contextual Q&A
   const handleAskContextQuestion = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!contextQuestion.trim()) return;
@@ -507,12 +438,11 @@ export default function BiblePage() {
 
   const handleCopyVerse = (verseNum: number, text: string) => {
     const formatted = `"${text}" — ${currentBook.name} ${selectedChapter}:${verseNum} (${translation})`;
-    navigator.clipboard.writeText(formatted);
+    void navigator.clipboard.writeText(formatted);
     setCopiedVerse(verseNum);
     setTimeout(() => setCopiedVerse(null), 2000);
   };
 
-  // Chapter Next / Prev navigation
   const handlePrevChapter = () => {
     if (selectedChapter > 1) {
       setSelectedChapter((prev) => prev - 1);
@@ -539,7 +469,6 @@ export default function BiblePage() {
     }
   };
 
-  // Font styling classes
   const fontSizeClass =
     fontSize === "sm"
       ? "text-xs sm:text-sm"
@@ -556,358 +485,168 @@ export default function BiblePage() {
       ? "leading-loose"
       : "leading-relaxed";
 
-  const fontFamClass = fontFamily === "serif" ? "font-serif" : "font-sans";
+  const fontFamClass = fontFamily === "serif" ? "scripture-text" : "font-sans";
 
   return (
     <AppLayout>
       <div className="max-w-7xl mx-auto pb-12 select-text">
-        {/* ======================================================== */}
-        {/* SCREEN 1: BIBLE INDEX (Exact replica of Image 1)         */}
-        {/* ======================================================== */}
         {viewMode === "index" && (
-          <div className="space-y-6 animate-fade-in">
-            {/* Top Bar: Title & Search Icon */}
-            <div className="flex items-center justify-between pb-2 border-b border-[#1A232D]">
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-                Bible Index
-              </h1>
-
-              <div className="flex items-center gap-2">
-                {isSearchOpen ? (
-                  <div className="relative flex items-center">
-                    <input
-                      type="text"
-                      placeholder="Search books..."
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      autoFocus
-                      className="px-3 py-1.5 rounded-xl bg-[#131921] border border-[#223143] text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[#4ADE80] w-48 sm:w-64"
-                    />
-                    <button
-                      onClick={() => {
-                        setIsSearchOpen(false);
-                        setSearchQuery("");
-                      }}
-                      className="p-1.5 text-slate-400 hover:text-white ml-1 cursor-pointer"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => setIsSearchOpen(true)}
-                    className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
-                    title="Search Books"
-                  >
-                    <Search className="w-5 h-5" />
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Filter Pills (All, OT, NT, Bookmark) */}
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setIndexFilter("ALL")}
-                className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                  indexFilter === "ALL"
-                    ? "bg-[#6EE7B7] text-[#0A192F] font-bold shadow-md shadow-emerald-500/10"
-                    : "bg-[#111A24] text-slate-400 hover:text-white border border-[#1A2838]"
-                }`}
-              >
-                All
-              </button>
-              <button
-                type="button"
-                onClick={() => setIndexFilter("OT")}
-                className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                  indexFilter === "OT"
-                    ? "bg-[#6EE7B7] text-[#0A192F] font-bold shadow-md shadow-emerald-500/10"
-                    : "bg-[#111A24] text-slate-400 hover:text-white border border-[#1A2838]"
-                }`}
-              >
-                OT
-              </button>
-              <button
-                type="button"
-                onClick={() => setIndexFilter("NT")}
-                className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                  indexFilter === "NT"
-                    ? "bg-[#6EE7B7] text-[#0A192F] font-bold shadow-md shadow-emerald-500/10"
-                    : "bg-[#111A24] text-slate-400 hover:text-white border border-[#1A2838]"
-                }`}
-              >
-                NT
-              </button>
-              <button
-                type="button"
-                onClick={() => setIndexFilter(indexFilter === "SAVED" ? "ALL" : "SAVED")}
-                className={`p-2 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                  indexFilter === "SAVED"
-                    ? "bg-[#6EE7B7] text-[#0A192F] shadow-md shadow-emerald-500/10"
-                    : "bg-[#111A24] text-slate-400 hover:text-white border border-[#1A2838]"
-                }`}
-                title="Bookmarks"
-              >
-                <Bookmark className="w-3.5 h-3.5 fill-current" />
-              </button>
-            </div>
-
-            {/* 8-Column Grid of Bible Books (Exact replica of Image 1) */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2.5 sm:gap-3">
-              {filteredBooks.map((book) => (
-                <button
-                  key={book.slug}
-                  onClick={() => {
-                    setSelectedBookSlug(book.slug);
-                    setViewMode("book");
-                  }}
-                  className="rounded-2xl p-3 sm:p-4 bg-[#111720] hover:bg-[#182333] border border-[#1C2A3A] hover:border-[#2C415A] text-center flex flex-col items-center justify-center gap-1 transition-all group cursor-pointer shadow-sm hover:shadow-md hover:scale-[1.02]"
-                >
-                  <span className="text-xs sm:text-sm font-bold text-white group-hover:text-emerald-300 transition-colors line-clamp-1">
-                    {book.name}
-                  </span>
-                  <span className="text-[11px] text-slate-400 font-medium">
-                    {book.chaptersCount}ch
-                  </span>
-                </button>
-              ))}
-            </div>
-
-            {filteredBooks.length === 0 && (
-              <div className="py-16 text-center text-slate-400 text-xs">
-                No biblical books match your search query.
-              </div>
-            )}
-          </div>
+          <BibleIndexView
+            books={filteredBooks}
+            bookmarkedChapters={bookmarkedChapters}
+            indexFilter={indexFilter}
+            onChangeFilter={setIndexFilter}
+            isSearchOpen={isSearchOpen}
+            onToggleSearch={setIsSearchOpen}
+            searchQuery={searchQuery}
+            onChangeSearch={setSearchQuery}
+            onSelectBook={(slug) => {
+              setSelectedBookSlug(slug);
+              setViewMode("book");
+            }}
+            onSelectBookmarkedChapter={(bookSlug, chapterNum) => {
+              setSelectedBookSlug(bookSlug);
+              setSelectedChapter(chapterNum);
+              setViewMode("reader");
+            }}
+            onRemoveBookmarkedChapter={(bookSlug, chapterNum) => {
+              void toggleChapterBookmark(bookSlug, chapterNum);
+            }}
+          />
         )}
 
-        {/* ======================================================== */}
-        {/* SCREEN 2: BOOK OVERVIEW & CHAPTERS (Replica of Image 2)  */}
-        {/* ======================================================== */}
         {viewMode === "book" && (
-          <div className="space-y-5 animate-fade-in">
-            {/* Top Header: ← BookName with Search Icon */}
-            <div className="flex items-center justify-between pb-3 border-b border-[#1A232D]">
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={() => setViewMode("index")}
-                  className="p-1.5 rounded-xl hover:bg-white/5 text-slate-400 hover:text-white transition-colors cursor-pointer"
-                  title="Back to Bible Index"
-                >
-                  <ArrowLeft className="w-5 h-5 text-white" />
-                </button>
-                <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-                  {currentBook.name}
-                </h1>
-              </div>
-
-              <button
-                onClick={() => {
-                  setViewMode("index");
-                  setIsSearchOpen(true);
-                }}
-                className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
-                title="Search Index"
-              >
-                <Search className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Collapsible Introduction Bar: 📖 Genesis Introduction (Image 2) */}
-            <div className="rounded-2xl bg-[#0D1C16] border border-[#17382B] overflow-hidden shadow-lg transition-all">
-              <button
-                type="button"
-                onClick={() => setIsBookIntroOpen(!isBookIntroOpen)}
-                className="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-white/[0.02] cursor-pointer"
-              >
-                <div className="flex items-center gap-2.5 text-[#4ADE80] font-semibold text-xs sm:text-sm">
-                  <BookOpen className="w-4 h-4" />
-                  <span>{currentBook.name} Introduction</span>
-                </div>
-                {isBookIntroOpen ? (
-                  <ChevronUp className="w-4 h-4 text-[#4ADE80]" />
-                ) : (
-                  <ChevronDown className="w-4 h-4 text-[#4ADE80]" />
-                )}
-              </button>
-
-              {/* Expanded AI Organized Book Summary */}
-              {isBookIntroOpen && (
-                <div className="px-5 pb-5 pt-1 space-y-4 text-xs text-slate-300 border-t border-[#17382B]/60 bg-[#091510]/80">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3">
-                    <div className="space-y-2">
-                      <div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#4ADE80]">
-                          Theological Core &amp; Big Idea
-                        </span>
-                        <p className="text-slate-200 mt-0.5 leading-relaxed">
-                          {currentBook.purpose}
-                        </p>
-                      </div>
-
-                      <div className="pt-2 border-t border-[#17382B]/60">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#4ADE80]">
-                          Author &amp; Historical Date
-                        </span>
-                        <p className="text-slate-200 mt-0.5">
-                          {currentBook.author} • {currentBook.dateWritten}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#4ADE80]">
-                          Historical Setting &amp; Context
-                        </span>
-                        <p className="text-slate-200 mt-0.5 leading-relaxed">
-                          {currentBook.setting}
-                        </p>
-                      </div>
-
-                      <div className="pt-2 border-t border-[#17382B]/60">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#4ADE80]">
-                          Key Reading Rule
-                        </span>
-                        <p className="text-slate-200 mt-0.5 leading-relaxed">
-                          {currentBook.readingTip}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Structural Outline of Book */}
-                  {currentBook.outline && currentBook.outline.length > 0 && (
-                    <div className="pt-3 border-t border-[#17382B]/60">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#4ADE80] block mb-2">
-                        Literary Structure &amp; Outline
-                      </span>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {currentBook.outline.map((sec) => (
-                          <div
-                            key={sec.section}
-                            className="p-2.5 rounded-xl bg-[#08120E] border border-[#1B4031] text-[11px] flex items-center justify-between"
-                          >
-                            <span className="text-slate-200">{sec.section}</span>
-                            <span className="font-mono text-[#4ADE80] font-bold ml-2 shrink-0">
-                              Ch. {sec.chapters}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Chapter Grid: 1 to total chapters (10 columns, matching Image 2) */}
-            <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-2 sm:gap-2.5 pt-2">
-              {Array.from({ length: currentBook.chaptersCount }, (_, i) => i + 1).map(
-                (chNum) => (
-                  <button
-                    key={chNum}
-                    onClick={() => {
-                      setSelectedChapter(chNum);
-                      setViewMode("reader");
-                    }}
-                    className="aspect-square rounded-2xl bg-[#111720] hover:bg-[#182333] border border-[#1C2A3A] hover:border-[#4ADE80]/50 text-white font-bold text-sm sm:text-base flex items-center justify-center transition-all cursor-pointer shadow-sm hover:scale-105"
-                  >
-                    {chNum}
-                  </button>
-                )
-              )}
-            </div>
-          </div>
+          <BibleBookView
+            book={currentBook}
+            isBookIntroOpen={isBookIntroOpen}
+            onToggleIntro={() => setIsBookIntroOpen((prev) => !prev)}
+            onBackToIndex={() => setViewMode("index")}
+            onOpenSearch={() => {
+              setViewMode("index");
+              setIsSearchOpen(true);
+            }}
+            onSelectChapter={(chNum) => {
+              setSelectedChapter(chNum);
+              setViewMode("reader");
+            }}
+            isChapterBookmarked={(chNum) =>
+              isChapterBookmarked(currentBook.slug, chNum)
+            }
+            onToggleChapterBookmark={(chNum) => {
+              void toggleChapterBookmark(currentBook.slug, chNum);
+            }}
+          />
         )}
 
-        {/* ======================================================== */}
-        {/* SCREEN 3: BIBLE READING PAGE & TOOLS (Replica Image 3)   */}
-        {/* ======================================================== */}
         {viewMode === "reader" && (
-          <div className="space-y-4 animate-fade-in">
-            {/* Split Screen Layout: Left is Bible, Right is Tools Panel */}
+          <div className="space-y-4">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-              {/* ===================================================== */}
-              {/* LEFT COLUMN: SCRIPTURE READER                         */}
-              {/* ===================================================== */}
+              {/* LEFT COLUMN: SCRIPTURE READER */}
               <div
-                className={`transition-all space-y-4 ${
+                className={`space-y-4 ${
                   isToolsPanelOpen ? "lg:col-span-7" : "lg:col-span-12"
                 }`}
               >
-                {/* Top Control Bar: ← Genesis 1 KJV + Tools (Image 3) */}
-                <div className="rounded-3xl bg-[#0E1520] border border-[#1A2636] p-3.5 sm:p-4 flex items-center justify-between gap-3 shadow-xl">
-                  {/* Left: Back Arrow + Book Title + Translation Pill */}
+                {/* Top Control Bar */}
+                <div className="rounded-2xl surface-card p-3 sm:p-4 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
-                    <button
+                    <IconButton
+                      variant="soft"
+                      size="md"
                       onClick={() => setViewMode("book")}
-                      className="p-1 rounded-xl text-slate-300 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
-                      title="Back to Chapters"
+                      aria-label="Back to chapters"
                     >
-                      <ArrowLeft className="w-5 h-5" />
-                    </button>
+                      <ArrowLeftIcon className="w-4 h-4" />
+                    </IconButton>
 
-                    <div className="flex items-center gap-2">
-                      <h2 className="text-base sm:text-lg font-bold text-white tracking-tight">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h1 className="text-base sm:text-lg font-serif font-bold text-[#0F2042] tracking-tight">
                         {currentBook.name} {selectedChapter}
-                      </h2>
+                      </h1>
 
-                      {/* Translation Selector Pill */}
                       <button
-                        onClick={() => setIsTranslationPickerOpen(!isTranslationPickerOpen)}
-                        className="px-2 py-0.5 rounded text-[11px] font-mono font-bold uppercase tracking-wider bg-[#1A2838] hover:bg-[#22354A] text-slate-300 border border-[#2B4058] cursor-pointer transition-colors"
-                        title="Change Bible Translation"
+                        type="button"
+                        onClick={() => setIsTranslationPickerOpen(true)}
+                        aria-label={`Change Bible translation (currently ${translation})`}
+                        className="px-3 py-1 rounded-full text-[11px] font-mono font-bold uppercase tracking-wider bg-[#FAF5E4] hover:bg-[#F3E5AB]/70 text-[#855E1B] border border-[#C5A059]/40 cursor-pointer transition-colors"
                       >
                         {translation}
                       </button>
                     </div>
                   </div>
 
-                  {/* Right Tools Icons: Aa, 🔊, Panel Toggle */}
-                  <div className="flex items-center gap-1 sm:gap-2">
+                  {/* Right Tools Icons */}
+                  <div className="flex items-center gap-1.5">
+                    {/* Bookmark Current Chapter */}
+                    <IconButton
+                      variant={
+                        isChapterBookmarked(currentBook.slug, selectedChapter)
+                          ? "outline"
+                          : "soft"
+                      }
+                      size="md"
+                      aria-pressed={isChapterBookmarked(
+                        currentBook.slug,
+                        selectedChapter
+                      )}
+                      aria-label={
+                        isChapterBookmarked(currentBook.slug, selectedChapter)
+                          ? `Remove bookmark for ${currentBook.name} ${selectedChapter}`
+                          : `Bookmark ${currentBook.name} ${selectedChapter}`
+                      }
+                      onClick={() =>
+                        void toggleChapterBookmark(currentBook.slug, selectedChapter)
+                      }
+                    >
+                      <BookmarkIcon
+                        className={`w-4 h-4 ${
+                          isChapterBookmarked(currentBook.slug, selectedChapter)
+                            ? "fill-[#9E7324] text-[#855E1B]"
+                            : ""
+                        }`}
+                      />
+                    </IconButton>
+
                     {/* Font Adjuster Toggle */}
                     <div className="relative">
-                      <button
+                      <IconButton
+                        variant={isFontAdjusterOpen ? "dark" : "soft"}
+                        size="md"
+                        aria-expanded={isFontAdjusterOpen}
+                        aria-label="Font size and typeface preferences"
                         onClick={() => setIsFontAdjusterOpen(!isFontAdjusterOpen)}
-                        className={`p-2 rounded-xl transition-colors cursor-pointer ${
-                          isFontAdjusterOpen
-                            ? "bg-white/15 text-white"
-                            : "text-slate-300 hover:text-white hover:bg-white/5"
-                        }`}
-                        title="Font Size & Layout"
                       >
-                        <Type className="w-4 h-4" />
-                      </button>
+                        <TypeIcon className="w-4 h-4" />
+                      </IconButton>
 
-                      {/* Font Adjuster Popover */}
                       {isFontAdjusterOpen && (
-                        <div className="absolute right-0 top-12 z-40 w-64 rounded-2xl bg-[#09121D] border border-[#1A2F4B] p-4 shadow-2xl space-y-3.5 text-xs text-white animate-fade-in">
-                          <div className="flex items-center justify-between pb-2 border-b border-[#1A2F4B]">
-                            <span className="font-bold">Text Preferences</span>
-                            <button
+                        <div className="absolute right-0 top-12 z-40 w-64 rounded-2xl surface-elevated bg-white border border-black/10 p-4 space-y-3.5 text-xs text-[#161B26]">
+                          <div className="flex items-center justify-between pb-2 border-b border-black/8">
+                            <span className="font-bold text-[#0F2042]">Text Preferences</span>
+                            <IconButton
+                              variant="ghost"
+                              size="sm"
+                              aria-label="Close text preferences"
                               onClick={() => setIsFontAdjusterOpen(false)}
-                              className="text-slate-400 hover:text-white"
                             >
-                              ✕
-                            </button>
+                              <XIcon className="w-4 h-4" />
+                            </IconButton>
                           </div>
 
                           <div className="space-y-1.5">
-                            <span className="text-slate-400 text-[10px] uppercase font-bold">
+                            <span className="text-[#64748B] text-[10px] uppercase font-bold">
                               Text Size
                             </span>
-                            <div className="grid grid-cols-4 gap-1 bg-[#050B12] p-1 rounded-xl">
+                            <div className="grid grid-cols-4 gap-1 bg-[#FAF7F2] p-1 rounded-xl border border-black/6">
                               {(["sm", "base", "lg", "xl"] as const).map((sz) => (
                                 <button
                                   key={sz}
+                                  type="button"
                                   onClick={() => setFontSize(sz)}
-                                  className={`py-1 rounded-lg text-xs font-bold ${
+                                  className={`py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
                                     fontSize === sz
-                                      ? "bg-[#6EE7B7] text-[#0A192F]"
-                                      : "text-slate-400 hover:text-white"
+                                      ? "bg-[#0F2042] text-white"
+                                      : "text-[#475569] hover:text-[#0F2042]"
                                   }`}
                                 >
                                   {sz.toUpperCase()}
@@ -917,26 +656,28 @@ export default function BiblePage() {
                           </div>
 
                           <div className="space-y-1.5">
-                            <span className="text-slate-400 text-[10px] uppercase font-bold">
+                            <span className="text-[#64748B] text-[10px] uppercase font-bold">
                               Typeface
                             </span>
-                            <div className="grid grid-cols-2 gap-1 bg-[#050B12] p-1 rounded-xl">
+                            <div className="grid grid-cols-2 gap-1 bg-[#FAF7F2] p-1 rounded-xl border border-black/6">
                               <button
+                                type="button"
                                 onClick={() => setFontFamily("serif")}
-                                className={`py-1 rounded-lg text-xs font-bold font-serif ${
+                                className={`py-1.5 rounded-lg text-xs font-bold font-serif cursor-pointer transition-colors ${
                                   fontFamily === "serif"
-                                    ? "bg-[#6EE7B7] text-[#0A192F]"
-                                    : "text-slate-400 hover:text-white"
+                                    ? "bg-[#0F2042] text-white"
+                                    : "text-[#475569] hover:text-[#0F2042]"
                                 }`}
                               >
                                 Serif
                               </button>
                               <button
+                                type="button"
                                 onClick={() => setFontFamily("sans")}
-                                className={`py-1 rounded-lg text-xs font-bold font-sans ${
+                                className={`py-1.5 rounded-lg text-xs font-bold font-sans cursor-pointer transition-colors ${
                                   fontFamily === "sans"
-                                    ? "bg-[#6EE7B7] text-[#0A192F]"
-                                    : "text-slate-400 hover:text-white"
+                                    ? "bg-[#0F2042] text-white"
+                                    : "text-[#475569] hover:text-[#0F2042]"
                                 }`}
                               >
                                 Sans
@@ -947,109 +688,210 @@ export default function BiblePage() {
                       )}
                     </div>
 
-                    {/* Functional Read Aloud Button */}
-                    <button
-                      onClick={handleTogglePlayAudio}
-                      className={`p-2 rounded-xl transition-colors cursor-pointer ${
-                        isPlayingAudio
-                          ? "bg-emerald-500/20 text-[#4ADE80] border border-emerald-500/40"
-                          : "text-slate-300 hover:text-white hover:bg-white/5"
-                      }`}
-                      title={isPlayingAudio ? "Pause Audio" : "Read Chapter Aloud"}
+                    {/* Read Aloud */}
+                    <IconButton
+                      variant={isPlayingAudio ? "dark" : "soft"}
+                      size="md"
+                      onClick={() =>
+                        handleTogglePlayAudio(highlightedVerse ?? undefined)
+                      }
+                      aria-label={
+                        isPlayingAudio && !isPausedAudio
+                          ? "Pause audio narration"
+                          : "Read chapter aloud"
+                      }
                     >
-                      <Volume2 className="w-4 h-4" />
-                    </button>
+                      <VolumeIcon className="w-4 h-4" />
+                    </IconButton>
 
                     {/* Toggle Right Tools Panel */}
-                    <button
+                    <IconButton
+                      variant={isToolsPanelOpen ? "dark" : "soft"}
+                      size="md"
                       onClick={() => setIsToolsPanelOpen(!isToolsPanelOpen)}
-                      className={`p-2 rounded-xl transition-colors cursor-pointer ${
-                        isToolsPanelOpen
-                          ? "bg-[#182638] text-[#4ADE80]"
-                          : "text-slate-300 hover:text-white hover:bg-white/5"
-                      }`}
-                      title={isToolsPanelOpen ? "Close Tools Panel" : "Open Tools Panel"}
+                      aria-expanded={isToolsPanelOpen}
+                      aria-label={isToolsPanelOpen ? "Close tools panel" : "Open tools panel"}
                     >
-                      <MoreVertical className="w-4 h-4" />
-                    </button>
+                      <MoreVerticalIcon className="w-4 h-4" />
+                    </IconButton>
                   </div>
                 </div>
 
-                {/* Sub Bar: < 1 / 50 2 > (Image 3) */}
-                <div className="rounded-2xl bg-[#091018] border border-[#15202D] px-4 py-2 flex items-center justify-between text-xs font-mono text-slate-400 shadow-sm">
+                {/* Chapter Prev / Next Sub-Bar */}
+                <div className="rounded-xl bg-[#F3EFE6] border border-black/8 px-3 py-1.5 flex items-center justify-between text-xs text-[#475569]">
                   <button
+                    type="button"
                     onClick={handlePrevChapter}
-                    className="hover:text-white flex items-center gap-1 cursor-pointer"
-                    title="Previous Chapter"
+                    aria-label="Previous chapter"
+                    className="min-h-[36px] px-2 hover:text-[#0F2042] flex items-center gap-1 cursor-pointer transition-colors"
                   >
-                    <ChevronLeft className="w-4 h-4 text-slate-300" />
+                    <ChevronLeftIcon className="w-4 h-4" />
+                    <span className="hidden sm:inline font-medium">Prev</span>
                   </button>
 
-                  <span className="font-sans font-semibold text-slate-300">
-                    {selectedChapter} / {currentBook.chaptersCount}
+                  <span className="font-mono font-semibold text-[#0F2042] tabular-nums">
+                    Chapter {selectedChapter} of {currentBook.chaptersCount}
                   </span>
 
                   <button
+                    type="button"
                     onClick={handleNextChapter}
-                    className="hover:text-white flex items-center gap-1 cursor-pointer"
-                    title="Next Chapter"
+                    aria-label="Next chapter"
+                    className="min-h-[36px] px-2 hover:text-[#0F2042] flex items-center gap-1 cursor-pointer transition-colors"
                   >
-                    <span>{selectedChapter < currentBook.chaptersCount ? selectedChapter + 1 : ""}</span>
-                    <ChevronRight className="w-4 h-4 text-slate-300" />
+                    <span className="hidden sm:inline font-medium">
+                      {selectedChapter < currentBook.chaptersCount ? `Ch. ${selectedChapter + 1}` : "Next Book"}
+                    </span>
+                    <ChevronRightIcon className="w-4 h-4" />
                   </button>
                 </div>
 
-                {/* Functional Sequential Audio Player Strip */}
-                {isPlayingAudio && (
-                  <div className="rounded-2xl bg-[#081812] border border-[#1B4A34] p-3 flex flex-wrap items-center justify-between gap-3 text-xs text-emerald-200 animate-fade-in shadow-xl">
+                {/* Audio Error Notice */}
+                {audioError && (
+                  <div className="rounded-2xl bg-rose-50 border border-rose-200 p-3 flex items-center justify-between gap-3 text-xs text-rose-900">
                     <div className="flex items-center gap-2">
-                      <div className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
-                      <span>
-                        Speaking: <strong>{currentBook.name} {selectedChapter}:{currentlySpeakingVerse || 1}</strong> ({translation})
+                      <AlertCircleIcon className="w-4 h-4 text-rose-700 shrink-0" />
+                      <span>{audioError}</span>
+                    </div>
+                    <IconButton
+                      variant="ghost"
+                      size="sm"
+                      aria-label="Dismiss audio notice"
+                      onClick={clearAudioError}
+                    >
+                      <XIcon className="w-4 h-4" />
+                    </IconButton>
+                  </div>
+                )}
+
+                {/* Sequential Audio Player Strip */}
+                {isPlayingAudio && (
+                  <div className="rounded-2xl bg-[#FAF5E4] border border-[#C5A059]/45 p-3 flex flex-wrap items-center justify-between gap-3 text-xs text-[#0F2042] shadow-xs">
+                    <div className="flex items-center gap-2">
+                      {isBufferingAudio ? (
+                        <LoaderIcon className="w-3.5 h-3.5 text-[#855E1B] animate-spin shrink-0" />
+                      ) : (
+                        <span
+                          className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                            isPausedAudio
+                              ? "bg-[#64748B]"
+                              : "bg-[#9E7324] animate-pulse"
+                          }`}
+                        />
+                      )}
+                      <span className="tabular-nums">
+                        {isBufferingAudio
+                          ? "Loading audio:"
+                          : isPausedAudio
+                          ? "Paused:"
+                          : "Reading:"}{" "}
+                        <strong>
+                          {currentBook.name} {selectedChapter}:
+                          {currentlySpeakingVerse || 1}
+                        </strong>{" "}
+                        ({translation})
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <button
+                        type="button"
+                        onClick={handleCycleAudioVoice}
+                        aria-label={`Narrator voice: ${getAudioVoiceById(audioVoice).name}. Activate to switch voice`}
+                        className="min-h-[34px] px-2.5 py-1 rounded-full bg-white hover:bg-[#FAF7F2] border border-black/12 text-[11px] font-semibold text-[#0F2042] cursor-pointer transition-colors"
+                      >
+                        {getAudioVoiceById(audioVoice).name}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleCycleAudioSpeed}
+                        aria-label={`Playback speed ${audioSpeed}x. Activate to change speed`}
+                        className="min-h-[34px] px-2.5 py-1 rounded-full bg-white hover:bg-[#FAF7F2] border border-black/12 text-[11px] font-mono font-bold text-[#0F2042] tabular-nums cursor-pointer transition-colors"
+                      >
+                        {audioSpeed}×
+                      </button>
+
+                      <IconButton
+                        variant="outline"
+                        size="sm"
                         onClick={handlePrevSpeechVerse}
-                        className="p-1.5 rounded-lg bg-black/40 hover:bg-black/60 text-white cursor-pointer"
-                        title="Previous verse"
+                        aria-label="Previous verse"
                       >
-                        <SkipBack className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        onClick={handleTogglePlayAudio}
-                        className="px-3 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-white font-bold cursor-pointer"
+                        <SkipBackIcon className="w-3.5 h-3.5" />
+                      </IconButton>
+
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => handleTogglePlayAudio()}
                       >
-                        {isPausedAudio ? "Resume" : "Pause"}
-                      </button>
-                      <button
+                        {isPausedAudio ? (
+                          <>
+                            <PlayIcon className="w-3.5 h-3.5 translate-x-px" />
+                            <span>Resume</span>
+                          </>
+                        ) : (
+                          <>
+                            <PauseIcon className="w-3.5 h-3.5" />
+                            <span>Pause</span>
+                          </>
+                        )}
+                      </Button>
+
+                      <IconButton
+                        variant="outline"
+                        size="sm"
                         onClick={handleNextSpeechVerse}
-                        className="p-1.5 rounded-lg bg-black/40 hover:bg-black/60 text-white cursor-pointer"
-                        title="Next verse"
+                        aria-label="Next verse"
                       >
-                        <SkipForward className="w-3.5 h-3.5" />
-                      </button>
-                      <button
+                        <SkipForwardIcon className="w-3.5 h-3.5" />
+                      </IconButton>
+
+                      <IconButton
+                        variant="danger"
+                        size="sm"
                         onClick={stopAudio}
-                        className="p-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 cursor-pointer ml-1"
-                        title="Stop reading"
+                        aria-label="Stop reading"
+                        className="ml-0.5"
                       >
-                        <Square className="w-3.5 h-3.5 fill-current" />
-                      </button>
+                        <SquareIcon className="w-3.5 h-3.5" />
+                      </IconButton>
                     </div>
                   </div>
                 )}
 
                 {/* Scripture Text Reader View */}
-                <div className="rounded-3xl bg-[#0A1119] border border-[#162230] p-6 sm:p-10 shadow-2xl min-h-[500px]">
+                <div className="rounded-3xl surface-elevated p-5 sm:p-8 md:p-10 min-h-[480px]">
                   {isLoadingVerses ? (
-                    <div className="py-24 text-center space-y-3">
-                      <div className="w-8 h-8 rounded-full border-2 border-emerald-400 border-t-transparent animate-spin mx-auto" />
-                      <p className="text-xs text-slate-400">Loading Scripture text...</p>
+                    <div className="space-y-4 animate-pulse" aria-label="Loading Scripture text">
+                      {[92, 78, 88, 65, 95, 82, 74, 90].map((width, idx) => (
+                        <div key={idx} className="flex items-start gap-3 p-2">
+                          <div className="h-4 w-4 rounded bg-[#EAE3D5] shrink-0 mt-1" />
+                          <div className="flex-1 space-y-2">
+                            <div
+                              className="h-4 rounded bg-[#EAE3D5]"
+                              style={{ width: `${width}%` }}
+                            />
+                            {idx % 2 === 0 && (
+                              <div
+                                className="h-4 rounded bg-[#EAE3D5]/70"
+                                style={{ width: `${Math.max(45, width - 24)}%` }}
+                              />
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : versesError ? (
+                    <div className="py-16 text-center space-y-3">
+                      <AlertCircleIcon className="w-8 h-8 text-[#855E1B] mx-auto" />
+                      <p className="text-sm font-semibold text-[#0F2042]">
+                        {versesError}
+                      </p>
                     </div>
                   ) : (
-                    <div className={`space-y-4 text-slate-200 ${fontFamClass} ${fontSizeClass} ${lineHeightClass}`}>
+                    <div className={`space-y-3.5 text-[#161B26] ${fontFamClass} ${fontSizeClass} ${lineHeightClass}`}>
                       {chapterVerses.map((v) => {
                         const isSpeakingThis = currentlySpeakingVerse === v.verse;
                         const isHighlighted = highlightedVerse === v.verse;
@@ -1058,45 +900,58 @@ export default function BiblePage() {
                         return (
                           <div
                             key={v.verse}
+                            ref={(el) => {
+                              verseRefs.current[v.verse] = el;
+                            }}
                             onClick={() => {
                               setHighlightedVerse(isHighlighted ? null : v.verse);
                               setCommentaryVerseFilter(isHighlighted ? "ALL" : v.verse);
                             }}
-                            className={`group relative p-2.5 rounded-xl transition-all cursor-pointer ${
+                            className={`group relative p-2.5 rounded-xl transition-colors cursor-pointer border ${
                               isSpeakingThis
-                                ? "bg-[#163326] border border-[#4ADE80] text-white shadow-lg ring-1 ring-[#4ADE80]/30"
+                                ? "bg-[#FAF5E4] border-[#C5A059] text-[#0F2042]"
                                 : isHighlighted
-                                ? "bg-[#142333] border border-[#4ADE80]/40 text-white shadow-md"
-                                : "hover:bg-white/[0.02] border border-transparent"
+                                ? "bg-[#F3EFE6] border-[#C5A059]/50 text-[#0F2042]"
+                                : "hover:bg-[#FAF7F2] border-transparent"
                             }`}
                           >
                             <div className="flex items-start gap-2.5">
-                              {/* Superscript Verse Number (Image 3) */}
-                              <sup className="font-mono text-xs font-bold text-[#4ADE80] select-none pt-1">
+                              <sup className="font-mono text-xs font-bold text-[#855E1B] select-none pt-1.5 tabular-nums">
                                 {v.verse}
                               </sup>
 
-                              {/* Verse text */}
                               <span className="flex-1 leading-relaxed">
                                 {v.text}
                               </span>
 
-                              {/* Action: Copy */}
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleCopyVerse(v.verse, v.text);
-                                }}
-                                className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-black/40 text-slate-400 hover:text-white transition-opacity font-sans text-xs ml-1"
-                                title="Copy verse"
-                              >
-                                {isCopied ? (
-                                  <Check className="w-3.5 h-3.5 text-emerald-400" />
-                                ) : (
-                                  <Copy className="w-3.5 h-3.5" />
-                                )}
-                              </button>
+                              <div className="flex items-center gap-0.5 ml-1 shrink-0 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity font-sans">
+                                <button
+                                  type="button"
+                                  aria-label={`Read aloud from verse ${v.verse}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handlePlaySpecificVerse(v.verse);
+                                  }}
+                                  className="p-1.5 rounded-full hover:bg-black/5 text-[#64748B] hover:text-[#0F2042] cursor-pointer"
+                                >
+                                  <VolumeIcon className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={`Copy verse ${v.verse}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleCopyVerse(v.verse, v.text);
+                                  }}
+                                  className="p-1.5 rounded-full hover:bg-black/5 text-[#64748B] hover:text-[#0F2042] cursor-pointer"
+                                >
+                                  {isCopied ? (
+                                    <CheckIcon className="w-3.5 h-3.5 text-emerald-700" />
+                                  ) : (
+                                    <CopyIcon className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+                              </div>
                             </div>
                           </div>
                         );
@@ -1106,448 +961,47 @@ export default function BiblePage() {
                 </div>
               </div>
 
-              {/* ===================================================== */}
-              {/* RIGHT COLUMN: CLOSABLE TOOLS PANEL                    */}
-              {/* ONLY 4 TOOLS: Intro, IBS, Commentary, Context         */}
-              {/* ===================================================== */}
+              {/* RIGHT COLUMN: TOOLS PANEL */}
               {isToolsPanelOpen && (
-                <div className="lg:col-span-5 rounded-3xl bg-[#09111A] border border-[#152332] p-4 sm:p-5 shadow-2xl space-y-4 sticky top-4 animate-fade-in">
-                  {/* Tools Header Bar & Close Button */}
-                  <div className="flex items-center justify-between pb-3 border-b border-[#152332]">
-                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
-                      {/* ONLY 4 Tool Tabs: Intro, IBS, Commentary, Context (Struct, Map, Images removed!) */}
-                      {[
-                        { id: "intro", label: "Intro", icon: Info },
-                        { id: "ibs", label: "IBS", icon: BookOpen },
-                        { id: "commentary", label: "Commentary", icon: MessageSquare },
-                        { id: "context", label: "Context", icon: Landmark },
-                      ].map((tab) => {
-                        const Icon = tab.icon;
-                        const isActive = activeToolTab === tab.id;
-                        return (
-                          <button
-                            key={tab.id}
-                            type="button"
-                            onClick={() => setActiveToolTab(tab.id as typeof activeToolTab)}
-                            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all shrink-0 cursor-pointer ${
-                              isActive
-                                ? "bg-[#182635] text-white border border-[#2B3E54] shadow-sm"
-                                : "text-slate-400 hover:text-white hover:bg-white/5"
-                            }`}
-                          >
-                            <Icon
-                              className={`w-3.5 h-3.5 ${
-                                isActive ? "text-[#4ADE80]" : "text-slate-400"
-                              }`}
-                            />
-                            <span>{tab.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <button
-                      onClick={() => setIsToolsPanelOpen(false)}
-                      className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition-colors ml-1 cursor-pointer"
-                      title="Close Panel"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  {/* ================================================= */}
-                  {/* TAB 1: COMMENTARY (Functional with Verse Filter)  */}
-                  {/* ================================================= */}
-                  {activeToolTab === "commentary" && (
-                    <div className="space-y-4 animate-fade-in">
-                      {/* Sub Pills: Exposition, Notes, UBF, Tyndale Notes (Image 3) */}
-                      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                        {[
-                          { id: "exposition", label: "Exposition" },
-                          { id: "notes", label: "Notes" },
-                          { id: "ubf", label: "UBF" },
-                          { id: "tyndale", label: "Tyndale Notes" },
-                        ].map((sub) => {
-                          const isSelected = commentarySubTab === sub.id;
-                          return (
-                            <button
-                              key={sub.id}
-                              type="button"
-                              onClick={() => setCommentarySubTab(sub.id as typeof commentarySubTab)}
-                              className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                                isSelected
-                                  ? "bg-[#6EE7B7] text-[#0A192F] font-bold shadow-md shadow-emerald-500/10"
-                                  : "bg-[#101822] text-slate-400 hover:text-white border border-[#1A2838]"
-                              }`}
-                            >
-                              {sub.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      {/* Active Sub-Commentary Content */}
-                      {(() => {
-                        const currentSub =
-                          chapterTools.commentary.subViews.find(
-                            (v) => v.id === commentarySubTab
-                          ) || chapterTools.commentary.subViews[0];
-
-                        return (
-                          <div className="space-y-3">
-                            <div className="flex items-center justify-between gap-2">
-                              <h3 className="text-sm font-bold text-white tracking-tight">
-                                {currentSub.title}
-                              </h3>
-                              {commentaryVerseFilter !== "ALL" && (
-                                <button
-                                  onClick={() => setCommentaryVerseFilter("ALL")}
-                                  className="text-[10px] text-emerald-400 hover:underline shrink-0"
-                                >
-                                  Verse {commentaryVerseFilter} (Clear)
-                                </button>
-                              )}
-                            </div>
-
-                            <div className="p-4 rounded-2xl bg-[#050C14] border border-[#142334] text-xs text-slate-300 leading-relaxed whitespace-pre-line max-h-[460px] overflow-y-auto pr-2">
-                              {currentSub.content}
-                            </div>
-
-                            <span className="text-[10px] text-slate-500 block text-right font-mono">
-                              Source: {currentSub.source}
-                            </span>
-                          </div>
-                        );
-                      })()}
-                    </div>
-                  )}
-
-                  {/* ================================================= */}
-                  {/* TAB 2: INTRO (AI Expository Analysis)             */}
-                  {/* ================================================= */}
-                  {activeToolTab === "intro" && (
-                    <div className="space-y-3.5 text-xs text-slate-300 animate-fade-in max-h-[500px] overflow-y-auto pr-1">
-                      <div className="p-3.5 rounded-2xl bg-[#050C14] border border-[#142334] space-y-1.5">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#4ADE80]">
-                          Chapter Core Message
-                        </span>
-                        <h4 className="text-sm font-bold text-white">
-                          {chapterTools.intro.title}
-                        </h4>
-                        <p className="leading-relaxed">{chapterTools.intro.bigIdea}</p>
-                      </div>
-
-                      <div className="p-3.5 rounded-2xl bg-[#050C14] border border-[#142334] space-y-1.5">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#4ADE80]">
-                          Key Memory Verse
-                        </span>
-                        <p className="text-white font-serif italic">
-                          &ldquo;{chapterTools.intro.keyVerse}&rdquo;
-                        </p>
-                      </div>
-
-                      {/* Interactive AI Assistant Integration */}
-                      <div className="p-3.5 rounded-2xl bg-[#06121D] border border-[#15304C] space-y-2.5">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[11px] font-bold text-sky-300 flex items-center gap-1.5">
-                            <Sparkles className="w-3.5 h-3.5 text-sky-400" />
-                            <span>AI Theological Exegesis</span>
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleTriggerAiExegesis("explain")}
-                            disabled={isAiLoading}
-                            className="px-3 py-1 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer"
-                          >
-                            {isAiLoading ? (
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            ) : (
-                              <span>Explain Chapter</span>
-                            )}
-                          </button>
-                        </div>
-
-                        {aiGeneratedText && (
-                          <div className="p-3 rounded-xl bg-[#03080F] border border-[#142A42] text-[11px] text-slate-200 leading-relaxed whitespace-pre-line animate-fade-in">
-                            {aiGeneratedText}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* ================================================= */}
-                  {/* TAB 3: IBS (Functional Observation & SPACEPETS)  */}
-                  {/* ================================================= */}
-                  {activeToolTab === "ibs" && (
-                    <div className="space-y-4 text-xs text-slate-300 animate-fade-in max-h-[500px] overflow-y-auto pr-1">
-                      {/* Dynamic Keywords pulled from active verses */}
-                      <div className="p-3.5 rounded-2xl bg-[#050C14] border border-[#142334] space-y-2">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#4ADE80] block">
-                          Frequent Words in {currentBook.name} {selectedChapter}
-                        </span>
-                        <div className="flex flex-wrap gap-1.5">
-                          {dynamicKeywords.map((k) => (
-                            <span
-                              key={k.word}
-                              className="px-2.5 py-1 rounded-lg bg-[#0B1522] border border-[#1E2E42] text-[11px] text-slate-200 flex items-center gap-1.5"
-                            >
-                              <span className="font-semibold text-white">{k.word}</span>
-                              <span className="text-[10px] font-mono text-[#4ADE80]">
-                                {k.occurrences}x
-                              </span>
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Functional Personal Observation Notepad */}
-                      <div className="p-3.5 rounded-2xl bg-[#050C14] border border-[#142334] space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#4ADE80] block">
-                            Your Chapter Observations
-                          </span>
-                          {isNoteSaved && (
-                            <span className="text-[10px] text-emerald-400 font-bold flex items-center gap-1">
-                              <Check className="w-3 h-3" /> Saved
-                            </span>
-                          )}
-                        </div>
-
-                        <textarea
-                          rows={3}
-                          value={userObservationNote}
-                          onChange={(e) => setUserObservationNote(e.target.value)}
-                          placeholder="Record key observations, repeated words, and what you see in the text..."
-                          className="w-full px-3 py-2 rounded-xl bg-[#0B1522] border border-[#1E2E42] text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-[#4ADE80] leading-relaxed resize-none"
-                        />
-
-                        <button
-                          type="button"
-                          onClick={handleSaveObservationNote}
-                          className="w-full py-2 rounded-xl bg-[#13281E] hover:bg-[#1A382A] text-emerald-300 border border-[#224E38] font-bold text-[11px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                        >
-                          <Save className="w-3.5 h-3.5 text-emerald-400" />
-                          <span>Save Observation Note</span>
-                        </button>
-                      </div>
-
-                      {/* Functional SPACEPETS Checklist & Notes */}
-                      <div className="p-3.5 rounded-2xl bg-[#050C14] border border-[#142334] space-y-2.5">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#4ADE80] block">
-                            SPACEPETS Application Framework
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleTriggerAiExegesis("spacepets")}
-                            disabled={isAiLoading}
-                            className="text-[10px] text-sky-400 hover:underline flex items-center gap-1 cursor-pointer"
-                          >
-                            <Sparkles className="w-3 h-3 text-sky-400" />
-                            <span>AI Suggestions</span>
-                          </button>
-                        </div>
-
-                        <div className="space-y-2">
-                          {[
-                            { letter: "S", title: "Sin to confess" },
-                            { letter: "P", title: "Promise to claim" },
-                            { letter: "A", title: "Attitude to adjust" },
-                            { letter: "C", title: "Command to obey" },
-                            { letter: "E", title: "Example to follow" },
-                            { letter: "P", title: "Prayer to echo" },
-                            { letter: "E", title: "Error to avoid" },
-                            { letter: "T", title: "Truth to believe" },
-                            { letter: "S", title: "Something to praise" },
-                          ].map((item) => {
-                            const current = spacepetsState[item.letter] || { applied: false, note: "" };
-                            return (
-                              <div
-                                key={item.letter + item.title}
-                                className={`p-2 rounded-xl border transition-all ${
-                                  current.applied
-                                    ? "bg-[#0E2016] border-[#25573C]"
-                                    : "bg-[#0B1522] border-[#1E2E42]"
-                                }`}
-                              >
-                                <div className="flex items-center justify-between">
-                                  <label
-                                    onClick={() => handleToggleSpacepets(item.letter)}
-                                    className="flex items-center gap-2 cursor-pointer select-none"
-                                  >
-                                    <input
-                                      type="checkbox"
-                                      checked={current.applied}
-                                      onChange={() => {}}
-                                      className="rounded text-emerald-500 focus:ring-0"
-                                    />
-                                    <span className="font-bold text-white text-[11px]">
-                                      [{item.letter}] {item.title}
-                                    </span>
-                                  </label>
-                                </div>
-
-                                {current.applied && (
-                                  <input
-                                    type="text"
-                                    placeholder={`Write your ${item.title.toLowerCase()}...`}
-                                    value={current.note}
-                                    onChange={(e) =>
-                                      handleSpacepetsNoteChange(item.letter, e.target.value)
-                                    }
-                                    className="w-full mt-1.5 px-2.5 py-1 rounded-lg bg-[#060E16] border border-[#16293B] text-white text-[11px] placeholder:text-slate-500 focus:outline-none focus:border-[#4ADE80]"
-                                  />
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* ================================================= */}
-                  {/* TAB 4: CONTEXT (Cultural Background & Q&A)        */}
-                  {/* ================================================= */}
-                  {activeToolTab === "context" && (
-                    <div className="space-y-3.5 text-xs text-slate-300 animate-fade-in max-h-[500px] overflow-y-auto pr-1">
-                      <div className="p-3.5 rounded-2xl bg-[#050C14] border border-[#142334] space-y-1">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#4ADE80]">
-                          Historical Setting
-                        </span>
-                        <p className="text-white font-medium">
-                          {chapterTools.context.historicalEra}
-                        </p>
-                      </div>
-
-                      <div className="p-3.5 rounded-2xl bg-[#050C14] border border-[#142334] space-y-2">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#4ADE80] block">
-                          Ancient Customs &amp; Idioms
-                        </span>
-                        <ul className="space-y-1.5 list-disc list-inside">
-                          {chapterTools.context.culturalCustoms.map((c, i) => (
-                            <li key={i} className="leading-relaxed">
-                              {c}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-
-                      {/* Interactive AI Context Q&A */}
-                      <div className="p-3.5 rounded-2xl bg-[#06121D] border border-[#15304C] space-y-2.5">
-                        <span className="text-[11px] font-bold text-sky-300 flex items-center gap-1.5">
-                          <HelpCircle className="w-3.5 h-3.5 text-sky-400" />
-                          <span>Ask Context Question</span>
-                        </span>
-
-                        <form onSubmit={handleAskContextQuestion} className="flex gap-2">
-                          <input
-                            type="text"
-                            placeholder="e.g. Why did God rest on the seventh day?"
-                            value={contextQuestion}
-                            onChange={(e) => setContextQuestion(e.target.value)}
-                            className="flex-1 px-3 py-1.5 rounded-xl bg-[#03080F] border border-[#16293B] text-white text-xs placeholder:text-slate-500 focus:outline-none focus:border-sky-400"
-                          />
-                          <button
-                            type="submit"
-                            disabled={isContextLoading || !contextQuestion.trim()}
-                            className="px-3 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 text-xs font-bold transition-colors cursor-pointer"
-                          >
-                            {isContextLoading ? (
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            ) : (
-                              <Send className="w-3.5 h-3.5" />
-                            )}
-                          </button>
-                        </form>
-
-                        {contextAnswer && (
-                          <div className="p-3 rounded-xl bg-[#03080F] border border-[#142A42] text-[11px] text-slate-200 leading-relaxed whitespace-pre-line animate-fade-in">
-                            {contextAnswer}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
-                </div>
+                <BibleToolsPanel
+                  book={currentBook}
+                  selectedChapter={selectedChapter}
+                  chapterTools={chapterTools}
+                  activeToolTab={activeToolTab}
+                  onChangeToolTab={setActiveToolTab}
+                  commentarySubTab={commentarySubTab}
+                  onChangeCommentarySubTab={setCommentarySubTab}
+                  commentaryVerseFilter={commentaryVerseFilter}
+                  onClearVerseFilter={() => setCommentaryVerseFilter("ALL")}
+                  dynamicKeywords={dynamicKeywords}
+                  userObservationNote={userObservationNote}
+                  onChangeObservationNote={setUserObservationNote}
+                  onSaveObservationNote={() => void handleSaveObservationNote()}
+                  isNoteSaved={isNoteSaved}
+                  spacepetsState={spacepetsState}
+                  onToggleSpacepets={handleToggleSpacepets}
+                  onSpacepetsNoteChange={handleSpacepetsNoteChange}
+                  isAiLoading={isAiLoading}
+                  aiGeneratedText={aiGeneratedText}
+                  onTriggerAiExegesis={(m) => void handleTriggerAiExegesis(m)}
+                  contextQuestion={contextQuestion}
+                  onChangeContextQuestion={setContextQuestion}
+                  isContextLoading={isContextLoading}
+                  contextAnswer={contextAnswer}
+                  onAskContextQuestion={(e) => void handleAskContextQuestion(e)}
+                  onClose={() => setIsToolsPanelOpen(false)}
+                />
               )}
             </div>
           </div>
         )}
 
-        {/* ======================================================== */}
-        {/* TRANSLATION SELECTION MODAL                              */}
-        {/* ======================================================== */}
-        {isTranslationPickerOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-            <div className="relative w-full max-w-md rounded-3xl glass-panel bg-[#0A141F]/98 border border-[#1A2E44] p-6 shadow-2xl text-white space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-[#1A2E44]">
-                <div>
-                  <h3 className="text-lg font-bold">Select Bible Translation</h3>
-                  <p className="text-xs text-slate-400">
-                    Choose from standard translations
-                  </p>
-                </div>
-                <button
-                  onClick={() => setIsTranslationPickerOpen(false)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-white"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              <div className="space-y-2">
-                {SUPPORTED_TRANSLATIONS.map((t) => {
-                  const isSelected = translation === t.id;
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => {
-                        setTranslation(t.id);
-                        setIsTranslationPickerOpen(false);
-                      }}
-                      className={`w-full p-3 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between ${
-                        isSelected
-                          ? "bg-[#16273A] border-[#4ADE80] shadow-md"
-                          : "bg-[#060D15] border-[#162534] hover:border-slate-600"
-                      }`}
-                    >
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold font-mono text-sm text-white">
-                            {t.id}
-                          </span>
-                          <span className="text-xs text-slate-300 font-semibold">
-                            {t.name}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-slate-400 mt-0.5">
-                          {t.shortDesc}
-                        </p>
-                      </div>
-
-                      {isSelected && (
-                        <div className="w-6 h-6 rounded-full bg-[#4ADE80] text-[#0A192F] flex items-center justify-center shrink-0">
-                          <Check className="w-4 h-4 stroke-[3]" />
-                        </div>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setIsTranslationPickerOpen(false)}
-                className="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-white transition-colors"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        )}
+        <BibleTranslationModal
+          isOpen={isTranslationPickerOpen}
+          currentTranslation={translation}
+          onSelect={setTranslation}
+          onClose={() => setIsTranslationPickerOpen(false)}
+        />
       </div>
     </AppLayout>
   );

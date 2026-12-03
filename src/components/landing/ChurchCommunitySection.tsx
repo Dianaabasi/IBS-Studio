@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Church, Users, ShieldCheck, KeyRound, MessageSquare } from "lucide-react";
+import { ChurchIcon, UsersIcon, ShieldCheckIcon, KeyIcon, MessageSquareIcon } from "@/components/ui/icons";
 
 export function ChurchCommunitySection() {
   const [testCode, setTestCode] = useState("");
@@ -25,7 +25,7 @@ export function ChurchCommunitySection() {
           {/* Left Column: Church Benefits */}
           <div className="lg:col-span-7 space-y-6">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#C5A059]/10 border border-[#C5A059]/30 text-xs font-semibold text-[#E5C378]">
-              <Church className="w-3.5 h-3.5 text-[#C5A059]" />
+              <ChurchIcon className="w-3.5 h-3.5 text-[#C5A059]" />
               <span>Built for Your Church Body</span>
             </div>
 
@@ -41,7 +41,7 @@ export function ChurchCommunitySection() {
             <div className="space-y-4 pt-2">
               <div className="flex items-start gap-3">
                 <div className="w-8 h-8 rounded-lg bg-[#C5A059]/20 border border-[#C5A059]/40 flex items-center justify-center text-[#C5A059] shrink-0 mt-0.5">
-                  <KeyRound className="w-4 h-4" />
+                  <KeyIcon className="w-4 h-4" />
                 </div>
                 <div>
                   <h4 className="text-sm font-bold text-white">Private Church & Group Invite Codes</h4>
@@ -53,7 +53,7 @@ export function ChurchCommunitySection() {
 
               <div className="flex items-start gap-3">
                 <div className="w-8 h-8 rounded-lg bg-[#C5A059]/20 border border-[#C5A059]/40 flex items-center justify-center text-[#C5A059] shrink-0 mt-0.5">
-                  <Users className="w-4 h-4" />
+                  <UsersIcon className="w-4 h-4" />
                 </div>
                 <div>
                   <h4 className="text-sm font-bold text-white">Sermon-Aligned Shared Reading Plans</h4>
@@ -65,7 +65,7 @@ export function ChurchCommunitySection() {
 
               <div className="flex items-start gap-3">
                 <div className="w-8 h-8 rounded-lg bg-[#C5A059]/20 border border-[#C5A059]/40 flex items-center justify-center text-[#C5A059] shrink-0 mt-0.5">
-                  <MessageSquare className="w-4 h-4" />
+                  <MessageSquareIcon className="w-4 h-4" />
                 </div>
                 <div>
                   <h4 className="text-sm font-bold text-white">Leader Discussion Prep Tools</h4>
@@ -84,7 +84,7 @@ export function ChurchCommunitySection() {
 
               <div className="flex items-center gap-3 mb-6">
                 <div className="w-10 h-10 rounded-xl bg-[#C5A059]/20 border border-[#C5A059]/30 flex items-center justify-center text-[#C5A059]">
-                  <ShieldCheck className="w-5 h-5" />
+                  <ShieldCheckIcon className="w-5 h-5" />
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-white">Test Invite Code Gating</h3>
@@ -110,7 +110,7 @@ export function ChurchCommunitySection() {
                     />
                     <button
                       type="submit"
-                      className="px-4 py-2.5 rounded-xl bg-[#C5A059] hover:bg-[#D4AF37] text-[#0A192F] font-bold text-xs shadow-md transition-all cursor-pointer"
+                      className="px-5 py-2.5 rounded-full bg-[#C5A059] hover:bg-[#D4AF37] text-[#0A192F] font-bold text-xs shadow-md transition-all cursor-pointer"
                     >
                       Verify
                     </button>

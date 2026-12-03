@@ -8,20 +8,22 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage, SUPPORTED_LANGUAGES, LanguageCode } from "@/context/LanguageContext";
 import {
-  LayoutDashboard,
-  BookOpen,
-  Sparkles,
-  BookmarkCheck,
-  Heart,
-  User as UserIcon,
-  Globe,
-  LogOut,
-  ChevronUp,
-  ChevronDown,
-  X,
-  Check,
-  AlertTriangle,
-} from "lucide-react";
+  LayoutDashboardIcon,
+  BookOpenIcon,
+  SparklesIcon,
+  BookmarkCheckIcon,
+  HeartIcon,
+  UserIcon,
+  GlobeIcon,
+  LogOutIcon,
+  ChevronUpIcon,
+  ChevronDownIcon,
+  XIcon,
+  CheckIcon,
+  AlertTriangleIcon,
+} from "@/components/ui/icons";
+import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
 
 interface AppSidebarProps {
   onCloseMobile?: () => void;
@@ -56,25 +58,25 @@ export function AppSidebar({ onCloseMobile }: AppSidebarProps) {
     {
       label: t("nav.dashboard", "Dashboard"),
       href: "/dashboard",
-      icon: LayoutDashboard,
+      icon: LayoutDashboardIcon,
       isActive: pathname === "/dashboard",
     },
     {
       label: t("nav.bible", "Bible"),
       href: "/bible",
-      icon: BookOpen,
+      icon: BookOpenIcon,
       isActive: pathname.startsWith("/bible") || pathname.startsWith("/books"),
     },
     {
       label: t("nav.studyStudio", "Study Studio"),
       href: "/study/philippians/1",
-      icon: Sparkles,
+      icon: SparklesIcon,
       isActive: pathname.startsWith("/study"),
     },
     {
       label: t("nav.myStudies", "My Studies"),
       href: "/notebook",
-      icon: BookmarkCheck,
+      icon: BookmarkCheckIcon,
       isActive: pathname.startsWith("/notebook"),
     },
   ];
@@ -146,16 +148,16 @@ export function AppSidebar({ onCloseMobile }: AppSidebarProps) {
                   href={item.href}
                   onClick={handleLinkClick}
                   aria-current={item.isActive ? "page" : undefined}
-                  className={`min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-[color,background-color,box-shadow,transform] duration-150 ease-out active:scale-[0.98] cursor-pointer ${
+                  className={`min-h-[44px] flex items-center gap-3 px-4 py-2.5 rounded-full text-xs font-medium transition-[color,background-color,box-shadow,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer ${
                     item.isActive
-                      ? "bg-[#0F2042] text-white shadow-sm"
-                      : "text-[#475569] hover:text-[#0F2042] hover:bg-white/75"
+                      ? "bg-[#1C1E26] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_4px_12px_-3px_rgba(28,30,38,0.28)]"
+                      : "text-[#475569] hover:text-[#1C1E26] hover:bg-white/80"
                   }`}
                 >
                   <Icon
                     aria-hidden="true"
                     className={`w-4 h-4 transition-colors duration-150 ${
-                      item.isActive ? "text-[#F3E5AB]" : "text-[#64748B]"
+                      item.isActive ? "text-white" : "text-[#475569]"
                     }`}
                   />
                   <span>{item.label}</span>
@@ -171,13 +173,13 @@ export function AppSidebar({ onCloseMobile }: AppSidebarProps) {
             href="/donate"
             onClick={handleLinkClick}
             aria-current={pathname === "/donate" ? "page" : undefined}
-            className={`min-h-[44px] w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-[color,background-color,transform] duration-150 ease-out active:scale-[0.98] cursor-pointer ${
+            className={`min-h-[44px] w-full flex items-center gap-3 px-4 py-2.5 rounded-full text-xs font-medium transition-[color,background-color,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer ${
               pathname === "/donate"
-                ? "bg-[#0F2042] text-white shadow-sm"
-                : "text-[#475569] hover:text-[#0F2042] hover:bg-white/75"
+                ? "bg-[#1C1E26] text-white shadow-sm"
+                : "text-[#475569] hover:text-[#1C1E26] hover:bg-white/80"
             }`}
           >
-            <Heart
+            <HeartIcon
               aria-hidden="true"
               className={`w-4 h-4 ${pathname === "/donate" ? "text-rose-300" : "text-rose-600"}`}
             />
@@ -208,9 +210,9 @@ export function AppSidebar({ onCloseMobile }: AppSidebarProps) {
 
               <div className="text-[#64748B] shrink-0 pl-1">
                 {isUserMenuOpen ? (
-                  <ChevronUp aria-hidden="true" className="w-4 h-4" />
+                  <ChevronUpIcon aria-hidden="true" className="w-4 h-4" />
                 ) : (
-                  <ChevronDown aria-hidden="true" className="w-4 h-4" />
+                  <ChevronDownIcon aria-hidden="true" className="w-4 h-4" />
                 )}
               </div>
             </button>
@@ -232,7 +234,7 @@ export function AppSidebar({ onCloseMobile }: AppSidebarProps) {
                 >
                   <UserIcon
                     aria-hidden="true"
-                    className={`w-4 h-4 ${pathname === "/profile" ? "text-[#F3E5AB]" : "text-[#64748B]"}`}
+                    className={`w-4 h-4 ${pathname === "/profile" ? "text-white" : "text-[#64748B]"}`}
                   />
                   <span>{t("nav.myProfile", "My Profile")}</span>
                 </Link>
@@ -246,7 +248,7 @@ export function AppSidebar({ onCloseMobile }: AppSidebarProps) {
                   className="min-h-[40px] w-full flex items-center justify-between px-3 py-2 rounded-xl text-[#161B26] hover:bg-white font-medium transition-colors duration-150 cursor-pointer text-left"
                 >
                   <div className="flex items-center gap-2.5">
-                    <Globe aria-hidden="true" className="w-4 h-4 text-[#64748B]" />
+                    <GlobeIcon aria-hidden="true" className="w-4 h-4 text-[#64748B]" />
                     <span>{t("nav.language", "Language")}</span>
                   </div>
                   <span className="text-[11px] font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
@@ -262,7 +264,7 @@ export function AppSidebar({ onCloseMobile }: AppSidebarProps) {
                   }}
                   className="min-h-[40px] w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-rose-700 hover:bg-rose-50 font-semibold transition-colors duration-150 cursor-pointer text-left border-t border-black/6"
                 >
-                  <LogOut aria-hidden="true" className="w-4 h-4 text-rose-600" />
+                  <LogOutIcon aria-hidden="true" className="w-4 h-4 text-rose-600" />
                   <span>{t("nav.logout", "Logout")}</span>
                 </button>
               </div>
@@ -294,18 +296,19 @@ export function AppSidebar({ onCloseMobile }: AppSidebarProps) {
               exit={{ opacity: 0, scale: 0.99, y: -12, transition: { duration: 0.15, ease: "easeOut" } }}
               className="relative z-10 w-full max-w-md max-h-[90vh] overflow-y-auto overscroll-contain rounded-3xl surface-elevated bg-white border border-black/10 p-6 sm:p-8 text-[#161B26] space-y-6"
             >
-              <button
-                type="button"
+              <IconButton
+                variant="ghost"
+                size="sm"
                 aria-label="Close language modal"
                 onClick={() => setIsLanguageModalOpen(false)}
-                className="absolute top-5 right-5 text-[#64748B] hover:text-[#0F2042] p-1.5 rounded-lg hover:bg-[#F3EFE6] transition-colors duration-150 cursor-pointer"
+                className="absolute top-5 right-5"
               >
-                <X className="w-5 h-5" />
-              </button>
+                <XIcon />
+              </IconButton>
 
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#FAF5E4] text-[#855E1B] flex items-center justify-center border border-[#C5A059]/35 shrink-0">
-                  <Globe className="w-5 h-5" />
+                <div className="w-10 h-10 rounded-full bg-[#FAF5E4] text-[#855E1B] flex items-center justify-center border border-[#C5A059]/35 shrink-0">
+                  <GlobeIcon className="w-5 h-5" />
                 </div>
                 <div>
                   <h3 id="language-modal-title" className="text-xl font-bold text-[#0F2042]">
@@ -340,8 +343,8 @@ export function AppSidebar({ onCloseMobile }: AppSidebarProps) {
                         </div>
                       </div>
                       {isSelected && (
-                        <div className="w-6 h-6 rounded-full bg-[#0F2042] text-white flex items-center justify-center">
-                          <Check className="w-3.5 h-3.5 stroke-[3]" />
+                        <div className="w-6 h-6 rounded-full bg-[#1C1E26] text-white flex items-center justify-center">
+                          <CheckIcon className="w-3.5 h-3.5" />
                         </div>
                       )}
                     </button>
@@ -350,20 +353,22 @@ export function AppSidebar({ onCloseMobile }: AppSidebarProps) {
               </div>
 
               <div className="flex items-center gap-3 pt-2">
-                <button
-                  type="button"
+                <Button
+                  variant="soft"
+                  size="md"
+                  className="flex-1"
                   onClick={() => setIsLanguageModalOpen(false)}
-                  className="flex-1 min-h-[44px] py-3 rounded-xl bg-[#F3EFE6] hover:bg-[#EAE3D5] text-xs font-semibold text-[#161B26] transition-[background-color,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer"
                 >
                   {t("common.close", "Cancel")}
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  variant="primary"
+                  size="md"
+                  className="flex-1"
                   onClick={handleApplyLanguage}
-                  className="flex-1 min-h-[44px] py-3 rounded-xl bg-[#0F2042] hover:bg-[#1A2F5A] text-white font-semibold text-xs shadow-sm transition-[background-color,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer"
                 >
                   {t("modal.language.save", "Apply Language")}
-                </button>
+                </Button>
               </div>
             </motion.div>
           </div>
@@ -393,18 +398,19 @@ export function AppSidebar({ onCloseMobile }: AppSidebarProps) {
               exit={{ opacity: 0, scale: 0.99, y: -12, transition: { duration: 0.15, ease: "easeOut" } }}
               className="relative z-10 w-full max-w-md max-h-[90vh] overflow-y-auto overscroll-contain rounded-3xl surface-elevated bg-white border border-black/10 p-6 sm:p-8 text-[#161B26] space-y-5"
             >
-              <button
-                type="button"
+              <IconButton
+                variant="ghost"
+                size="sm"
                 aria-label="Close sign out confirmation"
                 onClick={() => setIsLogoutModalOpen(false)}
-                className="absolute top-5 right-5 text-[#64748B] hover:text-[#0F2042] p-1.5 rounded-lg hover:bg-[#F3EFE6] transition-colors duration-150 cursor-pointer"
+                className="absolute top-5 right-5"
               >
-                <X className="w-5 h-5" />
-              </button>
+                <XIcon />
+              </IconButton>
 
               <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center border border-rose-200 shrink-0">
-                  <AlertTriangle className="w-5 h-5" />
+                <div className="w-11 h-11 rounded-full bg-rose-50 text-rose-700 flex items-center justify-center border border-rose-200 shrink-0">
+                  <AlertTriangleIcon className="w-5 h-5" />
                 </div>
                 <div>
                   <h3 id="logout-modal-title" className="text-xl font-bold text-[#0F2042]">
@@ -422,29 +428,31 @@ export function AppSidebar({ onCloseMobile }: AppSidebarProps) {
               </p>
 
               <div className="flex items-center gap-3 pt-2">
-                <button
-                  type="button"
+                <Button
+                  variant="soft"
+                  size="md"
+                  className="flex-1"
                   onClick={() => setIsLogoutModalOpen(false)}
                   disabled={isLoggingOut}
-                  className="flex-1 min-h-[44px] py-3 rounded-xl bg-[#F3EFE6] hover:bg-[#EAE3D5] text-xs font-semibold text-[#161B26] transition-[background-color,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer disabled:opacity-60"
                 >
                   {t("modal.logout.cancel", "Cancel")}
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  variant="danger"
+                  size="md"
+                  className="flex-1"
                   onClick={handleConfirmLogout}
                   disabled={isLoggingOut}
-                  className="flex-1 min-h-[44px] py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs shadow-sm transition-[background-color,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
                 >
                   {isLoggingOut ? (
                     <span>Signing out...</span>
                   ) : (
                     <>
-                      <LogOut className="w-4 h-4" />
+                      <LogOutIcon className="w-4 h-4" />
                       <span>{t("modal.logout.confirm", "Yes, Sign Out")}</span>
                     </>
                   )}
-                </button>
+                </Button>
               </div>
             </motion.div>
           </div>
@@ -474,14 +482,15 @@ export function AppSidebar({ onCloseMobile }: AppSidebarProps) {
               exit={{ opacity: 0, scale: 0.99, y: -12, transition: { duration: 0.15, ease: "easeOut" } }}
               className="relative z-10 w-full max-w-md max-h-[90vh] overflow-y-auto overscroll-contain rounded-3xl surface-elevated bg-white border border-black/10 p-6 sm:p-8 text-[#161B26] space-y-5"
             >
-              <button
-                type="button"
+              <IconButton
+                variant="ghost"
+                size="sm"
                 aria-label="Close profile summary"
                 onClick={() => setIsProfileOpen(false)}
-                className="absolute top-5 right-5 text-[#64748B] hover:text-[#0F2042] p-1.5 rounded-lg hover:bg-[#F3EFE6] transition-colors duration-150 cursor-pointer"
+                className="absolute top-5 right-5"
               >
-                <X className="w-5 h-5" />
-              </button>
+                <XIcon />
+              </IconButton>
 
               <div className="flex items-center gap-3">
                 <div className="w-12 h-12 rounded-full bg-[#0F2042] text-[#F3E5AB] font-bold text-lg flex items-center justify-center">
@@ -510,13 +519,14 @@ export function AppSidebar({ onCloseMobile }: AppSidebarProps) {
                 </div>
               </div>
 
-              <button
-                type="button"
+              <Button
+                variant="soft"
+                size="md"
+                fullWidth
                 onClick={() => setIsProfileOpen(false)}
-                className="w-full min-h-[44px] py-2.5 rounded-xl bg-[#F3EFE6] hover:bg-[#EAE3D5] text-xs font-semibold text-[#161B26] transition-[background-color,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer"
               >
                 {t("common.close", "Close Profile")}
-              </button>
+              </Button>
             </motion.div>
           </div>
         )}

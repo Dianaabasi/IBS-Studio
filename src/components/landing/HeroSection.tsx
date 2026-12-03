@@ -1,7 +1,14 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { BookOpen, ArrowRight, Play, CheckCircle2, Bookmark } from "lucide-react";
+import {
+  BookOpenIcon,
+  ArrowRightIcon,
+  PlayIcon,
+  CheckCircleIcon,
+  BookmarkIcon,
+} from "@/components/ui/icons";
+import { Button } from "@/components/ui/Button";
 
 const entranceTransition = (delay: number) => ({
   duration: 0.3,
@@ -46,22 +53,27 @@ export function HeroSection() {
             transition={entranceTransition(0.2)}
             className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 pt-2"
           >
-            <a
+            <Button
               href="#demo"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 ps-7 pe-6 py-3.5 rounded-xl bg-[#0F2042] hover:bg-[#1A2F5A] text-white font-semibold text-sm sm:text-base shadow-md transition-[background-color,box-shadow,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer"
+              variant="framed"
+              size="lg"
+              hasTrailingIcon
+              className="w-full sm:w-auto"
             >
-              <BookOpen className="w-4 h-4 text-[#F3E5AB]" />
+              <BookOpenIcon className="w-4 h-4 text-[#F3E5AB]" />
               <span>Experience The Sandbox</span>
-              <ArrowRight className="w-4 h-4 ml-0.5 text-[#F3E5AB]" />
-            </a>
+              <ArrowRightIcon className="w-4 h-4 ml-0.5 text-[#F3E5AB]" />
+            </Button>
 
-            <a
+            <Button
               href="#method"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-white hover:bg-[#F3EFE6] text-[#161B26] border border-black/12 font-semibold text-sm sm:text-base shadow-xs transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[0.96] cursor-pointer"
+              variant="outline"
+              size="lg"
+              className="w-full sm:w-auto"
             >
-              <Play className="w-4 h-4 text-[#855E1B] fill-[#855E1B] translate-x-0.5" />
+              <PlayIcon className="w-4 h-4 text-[#855E1B] translate-x-0.5" />
               <span>Explore The Method</span>
-            </a>
+            </Button>
           </motion.div>
 
           {/* Quick trust chips */}
@@ -72,15 +84,15 @@ export function HeroSection() {
             className="pt-4 sm:pt-5 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-[#475569] font-medium"
           >
             <div className="flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-[#855E1B]" />
+              <CheckCircleIcon className="w-4 h-4 text-[#855E1B]" />
               <span>Original Greek &amp; Hebrew Strong&apos;s</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-[#855E1B]" />
+              <CheckCircleIcon className="w-4 h-4 text-[#855E1B]" />
               <span>9-Point SPACEPETS Checklist</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-[#855E1B]" />
+              <CheckCircleIcon className="w-4 h-4 text-[#855E1B]" />
               <span>Personal Exegetical Notebook</span>
             </div>
           </motion.div>
@@ -189,7 +201,7 @@ export function HeroSection() {
                 <div className="rounded-xl bg-[#F3EFE6] border border-black/8 p-4 space-y-2">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-semibold text-[#0F2042] flex items-center gap-1.5">
-                      <Bookmark className="w-3.5 h-3.5 text-[#855E1B]" />
+                      <BookmarkIcon className="w-3.5 h-3.5 text-[#855E1B]" />
                       SPACEPETS Application
                     </span>
                     <span className="text-[11px] font-medium text-[#855E1B]">Letter P • Promise</span>
