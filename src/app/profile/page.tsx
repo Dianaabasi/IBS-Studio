@@ -295,7 +295,7 @@ export default function ProfilePage() {
         previewAudioRef.current = new Audio();
       }
       const player = previewAudioRef.current;
-      player.src = `/api/bible-audio?v=2&text=${encodeURIComponent(
+      player.src = `/api/bible-audio?v=4&text=${encodeURIComponent(
         sampleText
       )}&voice=${encodeURIComponent(voiceId)}`;
       player.playbackRate = audioSpeed;

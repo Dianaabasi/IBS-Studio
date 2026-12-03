@@ -22,6 +22,11 @@ service cloud.firestore {
           && request.resource.data.mode in ['guided', 'analysis']
           && request.resource.data.updatedAt is string;
       }
+
+      // Cached AI-generated chapter study guides (Intro, IBS, Context)
+      match /chapterGuides/{guideId} {
+        allow read, write: if isOwner(uid);
+      }
     }
 
     // Deny all other collections by default

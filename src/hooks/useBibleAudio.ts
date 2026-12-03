@@ -111,6 +111,9 @@ export function useBibleAudio(
   const sessionIdRef = useRef(0);
   const currentIndexRef = useRef(0);
   const modeRef = useRef<"stream" | "speech" | null>(null);
+  const lockedProviderRef = useRef<string | null>(null);
+  const activeBlobUrlRef = useRef<string | null>(null);
+  const prefetchCacheRef = useRef<Map<string, Promise<Blob | null>>>(new Map());
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const versesRef = useRef<VerseItem[]>(verses);
@@ -129,14 +132,29 @@ export function useBibleAudio(
     }
   }, [initialSpeed]);
 
+  const isPlayingRef = useRef(false);
+
   useEffect(() => {
-    setVoiceState(initialVoice);
-    voiceRef.current = initialVoice;
+    isPlayingRef.current = isPlaying;
+  }, [isPlaying]);
+
+  useEffect(() => {
+    // Only sync external initialVoice when idle so mid-chapter playback never flips voice
+    if (!isPlayingRef.current) {
+      setVoiceState(initialVoice);
+      voiceRef.current = initialVoice;
+    }
   }, [initialVoice]);
+
+  const clearPrefetch = useCallback(() => {
+    prefetchCacheRef.current.clear();
+  }, []);
 
   const stop = useCallback(() => {
     sessionIdRef.current += 1;
     modeRef.current = null;
+    lockedProviderRef.current = null;
+    clearPrefetch();
 
     if (audioRef.current) {
       audioRef.current.onended = null;
@@ -144,6 +162,11 @@ export function useBibleAudio(
       audioRef.current.pause();
       audioRef.current.removeAttribute("src");
       audioRef.current.load();
+    }
+
+    if (activeBlobUrlRef.current) {
+      URL.revokeObjectURL(activeBlobUrlRef.current);
+      activeBlobUrlRef.current = null;
     }
 
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
@@ -155,7 +178,7 @@ export function useBibleAudio(
     setIsPaused(false);
     setIsBuffering(false);
     setCurrentVerse(null);
-  }, []);
+  }, [clearPrefetch]);
 
   const cycleSpeed = useCallback(() => {
     setSpeedState((prev) => {
@@ -190,17 +213,69 @@ export function useBibleAudio(
       currentIndexRef.current = index;
       const item = list[index];
       const activeVoice = voiceRef.current;
+      const spokenText = item.text.trim();
+      const lockedProvider = lockedProviderRef.current;
+      const cacheKey = lockedProvider
+        ? `${activeVoice}:${lockedProvider}:${spokenText}`
+        : null;
+      const hasPrefetch = Boolean(cacheKey && prefetchCacheRef.current.has(cacheKey));
+
       setCurrentVerse(item.verse);
       setAudioError(null);
-      setIsBuffering(true);
+      if (!hasPrefetch) {
+        setIsBuffering(true);
+      }
 
-      const spokenText = item.text.trim();
-      const streamUrl = `/api/bible-audio?v=2&text=${encodeURIComponent(
-        spokenText
-      )}&voice=${encodeURIComponent(activeVoice)}`;
-
-      // Tier 1: Streamed Neural MP3 via /api/bible-audio
+      // Tier 1: Streamed MP3 via /api/bible-audio with session-locked provider
       try {
+        let blob: Blob | null = null;
+
+        if (cacheKey && prefetchCacheRef.current.has(cacheKey)) {
+          const pending = prefetchCacheRef.current.get(cacheKey)!;
+          prefetchCacheRef.current.delete(cacheKey);
+          blob = await pending;
+          if (sessionIdRef.current !== sessionId) return;
+        }
+
+        if (!blob) {
+          setIsBuffering(true);
+          const providerQuery = lockedProvider
+            ? `&provider=${encodeURIComponent(lockedProvider)}`
+            : "";
+          const streamUrl = `/api/bible-audio?v=4&text=${encodeURIComponent(
+            spokenText
+          )}&voice=${encodeURIComponent(activeVoice)}${providerQuery}`;
+
+          let res: Response | null = null;
+          for (let attempt = 0; attempt < 2; attempt += 1) {
+            const candidate = await fetch(streamUrl);
+            if (sessionIdRef.current !== sessionId) return;
+            if (candidate.ok) {
+              res = candidate;
+              break;
+            }
+            res = candidate;
+          }
+
+          if (!res || !res.ok) {
+            throw new Error(`Audio HTTP ${res?.status ?? "network"}`);
+          }
+
+          const usedProvider = res.headers.get("X-TTS-Provider");
+          if (usedProvider && !lockedProviderRef.current) {
+            lockedProviderRef.current = usedProvider;
+          }
+
+          blob = await res.blob();
+          if (sessionIdRef.current !== sessionId) return;
+        }
+
+        if (activeBlobUrlRef.current) {
+          URL.revokeObjectURL(activeBlobUrlRef.current);
+        }
+        const blobUrl = URL.createObjectURL(blob);
+        activeBlobUrlRef.current = blobUrl;
+
         if (!audioRef.current) {
           audioRef.current = new Audio();
         }
@@ -208,7 +283,7 @@ export function useBibleAudio(
         player.onended = null;
         player.onerror = null;
         player.pause();
-        player.src = streamUrl;
+        player.src = blobUrl;
         player.playbackRate = speedRef.current;
 
         player.onended = () => {
@@ -228,14 +303,34 @@ export function useBibleAudio(
         setIsPlaying(true);
         setIsPaused(false);
 
-        // Preload next verse for the selected voice into browser HTTP cache
+        // Immediately prefetch Verse N+1 in the background while Verse N plays
+        // (zero timer delay; pinned to the exact locked provider so voices never mix)
         const nextItem = list[index + 1];
-        if (nextItem) {
-          void fetch(
-            `/api/bible-audio?v=2&text=${encodeURIComponent(
-              nextItem.text.trim()
-            )}&voice=${encodeURIComponent(activeVoice)}`
-          ).catch(() => {});
+        const pinnedProvider = lockedProviderRef.current;
+        if (nextItem && pinnedProvider) {
+          const nextText = nextItem.text.trim();
+          const nextKey = `${activeVoice}:${pinnedProvider}:${nextText}`;
+          if (!prefetchCacheRef.current.has(nextKey)) {
+            const nextUrl = `/api/bible-audio?v=4&text=${encodeURIComponent(
+              nextText
+            )}&voice=${encodeURIComponent(
+              activeVoice
+            )}&provider=${encodeURIComponent(pinnedProvider)}`;
+
+            const prefetchPromise = fetch(nextUrl)
+              .then(async (r) => {
+                if (!r.ok) return null;
+                const respProvider = r.headers.get("X-TTS-Provider");
+                // Only cache if the exact same provider responded (never mix voices)
+                if (respProvider && respProvider !== pinnedProvider) {
+                  return null;
+                }
+                return r.blob();
+              })
+              .catch(() => null);
+
+            prefetchCacheRef.current.set(nextKey, prefetchPromise);
+          }
         }
         return;
       } catch {
@@ -301,6 +396,8 @@ export function useBibleAudio(
     const next =
       AUDIO_VOICE_OPTIONS[(idx + 1) % AUDIO_VOICE_OPTIONS.length].id;
     voiceRef.current = next;
+    lockedProviderRef.current = null;
+    clearPrefetch();
     setVoiceState(next);
 
     // If actively speaking, seamlessly restart the current verse in the newly chosen voice
@@ -311,11 +408,13 @@ export function useBibleAudio(
       sessionIdRef.current += 1;
       void playAtIndex(currentIndexRef.current, sessionIdRef.current);
     }
-  }, [isPlaying, isPaused, playAtIndex]);
+  }, [clearPrefetch, isPlaying, isPaused, playAtIndex]);
 
   const setVoice = useCallback(
     (next: AudioVoiceId) => {
       voiceRef.current = next;
+      lockedProviderRef.current = null;
+      clearPrefetch();
       setVoiceState(next);
       if (isPlaying && !isPaused) {
         if (typeof window !== "undefined" && "speechSynthesis" in window) {
@@ -325,7 +424,7 @@ export function useBibleAudio(
         void playAtIndex(currentIndexRef.current, sessionIdRef.current);
       }
     },
-    [isPlaying, isPaused, playAtIndex]
+    [clearPrefetch, isPlaying, isPaused, playAtIndex]
   );
 
   const togglePlayPause = useCallback(

@@ -1,4 +1,57 @@
+import dns from "node:dns";
+import https from "node:https";
+import net from "node:net";
 import { NextRequest, NextResponse } from "next/server";
+
+dns.setDefaultResultOrder("ipv4first");
+if (typeof net.setDefaultAutoSelectFamilyAttemptTimeout === "function") {
+  net.setDefaultAutoSelectFamilyAttemptTimeout(5000);
+}
+
+interface GeminiPayload {
+  candidates?: { content?: { parts?: { text?: string }[] } }[];
+}
+
+function postGeminiIpv4(url: string, body: unknown): Promise<GeminiPayload> {
+  return new Promise((resolve, reject) => {
+    const parsed = new URL(url);
+    const serialized = JSON.stringify(body);
+    const req = https.request(
+      {
+        hostname: parsed.hostname,
+        port: 443,
+        path: parsed.pathname + parsed.search,
+        method: "POST",
+        family: 4,
+        timeout: 18000,
+        headers: {
+          "Content-Type": "application/json",
+          "Content-Length": Buffer.byteLength(serialized),
+        },
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (c: Buffer) => chunks.push(c));
+        res.on("end", () => {
+          const raw = Buffer.concat(chunks).toString("utf8");
+          if (!res.statusCode || res.statusCode < 200 || res.statusCode >= 300) {
+            reject(new Error(`Gemini HTTP ${res.statusCode ?? "unknown"}`));
+            return;
+          }
+          try {
+            resolve(JSON.parse(raw) as GeminiPayload);
+          } catch (err) {
+            reject(err);
+          }
+        });
+      }
+    );
+    req.on("timeout", () => req.destroy(new Error("Gemini Q&A timed out")));
+    req.on("error", reject);
+    req.write(serialized);
+    req.end();
+  });
+}
 
 interface AiRequestBody {
   mode: "explain" | "ibs" | "spacepets" | "context" | "qa";
@@ -29,31 +82,43 @@ export async function POST(req: NextRequest) {
     if (apiKey) {
       try {
         const promptText = buildPrompt(mode, book, chapter, translation, versesText, query);
-        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
+        const modelName = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+        const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+        const requestBody = {
+          contents: [{ parts: [{ text: promptText }] }],
+          generationConfig: {
+            temperature: 0.3,
+            maxOutputTokens: 900,
+          },
+        };
 
-        const res = await fetch(geminiUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: promptText }] }],
-            generationConfig: {
-              temperature: 0.3,
-              maxOutputTokens: 800,
-            },
-          }),
-        });
-
-        if (res.ok) {
-          const data = await res.json();
-          const aiResponse =
-            data.candidates?.[0]?.content?.parts?.[0]?.text || null;
-          if (aiResponse) {
-            return NextResponse.json({
-              success: true,
-              result: aiResponse,
-              source: "gemini-1.5-flash",
-            });
+        let data: GeminiPayload | null = null;
+        try {
+          const res = await fetch(geminiUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(requestBody),
+            signal: AbortSignal.timeout(18000),
+          });
+          if (res.ok) {
+            data = (await res.json()) as GeminiPayload;
           }
+        } catch {
+          // Retry over IPv4 HTTPS socket
+        }
+
+        if (!data) {
+          data = await postGeminiIpv4(geminiUrl, requestBody);
+        }
+
+        const aiResponse =
+          data.candidates?.[0]?.content?.parts?.[0]?.text || null;
+        if (aiResponse) {
+          return NextResponse.json({
+            success: true,
+            result: aiResponse,
+            source: modelName,
+          });
         }
       } catch (geminiError) {
         console.warn("External Gemini API call failed, falling back to internal engine:", geminiError);
@@ -104,7 +169,7 @@ function buildPrompt(
     case "context":
       return `${base}\nExplain the historical era, geographical setting, ancient cultural customs, and original recipient situation for ${book} ${chapter}.`;
     case "qa":
-      return `${base}\nAnswer this specific reader question about ${book} ${chapter}: "${query}". Base your answer firmly on the biblical text and historical context.`;
+      return `${base}\nAnswer this reader question about ${book} ${chapter}: "${query}".\nFormat your reply cleanly in Markdown with:\n- A crisp 1-2 sentence direct answer up front.\n- A short **Key Insights** section with 2-3 concise bullet points citing specific verses (e.g., **v. 4**).\n- A brief **Takeaway** sentence at the end.\nKeep it well-proportioned, accurate, and easy to scan.`;
     default:
       return `${base}\nExplain the inductive observations and theological significance of this chapter.`;
   }

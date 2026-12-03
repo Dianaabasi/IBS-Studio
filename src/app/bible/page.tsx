@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef, useMemo } from "react";
+import { useCallback, useEffect, useState, useRef, useMemo } from "react";
 import { AppLayout } from "@/components/app/AppLayout";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -12,11 +12,19 @@ import {
   TranslationId,
   normalizeTranslationId,
 } from "@/lib/bible-data/translations";
-import {
-  getChapterTools,
-  ChapterToolsData,
-} from "@/lib/bible-data/bible-tools";
 import { getStudy, saveStudy } from "@/lib/storage/studies-repo";
+import {
+  getCachedChapterGuide,
+  saveCachedChapterGuideSection,
+  type AiChapterContext,
+  type AiChapterIbs,
+  type AiChapterIntro,
+  type AiGuideTab,
+} from "@/lib/storage/chapter-guides-repo";
+import type {
+  CommentaryResponse,
+  CommentaryTabId,
+} from "@/app/api/bible-commentary/route";
 import {
   getUserProfilePrefs,
   type AudioSpeedOption,
@@ -30,7 +38,10 @@ import { useChapterBookmarks } from "@/hooks/useChapterBookmarks";
 import { useBibleAudio } from "@/hooks/useBibleAudio";
 import { BibleIndexView } from "@/components/bible/BibleIndexView";
 import { BibleBookView } from "@/components/bible/BibleBookView";
-import { BibleToolsPanel } from "@/components/bible/BibleToolsPanel";
+import {
+  BibleToolsPanel,
+  type ContextChatMessage,
+} from "@/components/bible/BibleToolsPanel";
 import { BibleTranslationModal } from "@/components/bible/BibleTranslationModal";
 import {
   AlertCircleIcon,
@@ -92,8 +103,8 @@ export default function BiblePage() {
 
   // Screen 3: Tools Panel
   const [isToolsPanelOpen, setIsToolsPanelOpen] = useState(true);
-  const [activeToolTab, setActiveToolTab] = useState<"intro" | "ibs" | "commentary" | "context">("commentary");
-  const [commentarySubTab, setCommentarySubTab] = useState<"exposition" | "notes" | "ubf" | "tyndale">("exposition");
+  const [activeToolTab, setActiveToolTab] = useState<"intro" | "ibs" | "commentary" | "context">("intro");
+  const [commentarySubTab, setCommentarySubTab] = useState<CommentaryTabId>("exposition");
   const [commentaryVerseFilter, setCommentaryVerseFilter] = useState<number | "ALL">("ALL");
 
   // Font & Display adjustments
@@ -136,27 +147,52 @@ export default function BiblePage() {
     clearError: clearAudioError,
   } = useBibleAudio(chapterVerses, preferredAudioSpeed, preferredAudioVoice);
 
-  // Study Tools State
+  // Study Tools State (IBS My Studies Notes + AI Guides + Web Commentaries + Context Q&A)
   const [userObservationNote, setUserObservationNote] = useState("");
+  const [isSavingStudy, setIsSavingStudy] = useState(false);
   const [isNoteSaved, setIsNoteSaved] = useState(false);
-  const [spacepetsState, setSpacepetsState] = useState<Record<string, { applied: boolean; note: string }>>({});
-  const [aiGeneratedText, setAiGeneratedText] = useState<string | null>(null);
-  const [isAiLoading, setIsAiLoading] = useState(false);
+  const [spacepetsState, setSpacepetsState] = useState<
+    Record<string, { applied: boolean; note: string }>
+  >({});
+
+  // Cached AI Chapter Guides (Intro / IBS / Context)
+  const [guideCacheKey, setGuideCacheKey] = useState<string>("");
+  const [aiIntro, setAiIntro] = useState<AiChapterIntro | null>(null);
+  const [aiIbs, setAiIbs] = useState<AiChapterIbs | null>(null);
+  const [aiContext, setAiContext] = useState<AiChapterContext | null>(null);
+  const [aiTabLoading, setAiTabLoading] = useState<Record<AiGuideTab, boolean>>({
+    intro: false,
+    ibs: false,
+    context: false,
+  });
+  const [aiTabError, setAiTabError] = useState<Record<AiGuideTab, string | null>>({
+    intro: null,
+    ibs: null,
+    context: null,
+  });
+  const aiRequestedRef = useRef<Set<string>>(new Set());
+
+  // Live Web Commentaries (helloao.org)
+  const commentaryCacheRef = useRef<Map<string, CommentaryResponse>>(new Map());
+  const [commentaryData, setCommentaryData] = useState<CommentaryResponse | null>(null);
+  const [isCommentaryLoading, setIsCommentaryLoading] = useState(false);
+  const [commentaryError, setCommentaryError] = useState<string | null>(null);
+  const [commentaryRetryNonce, setCommentaryRetryNonce] = useState(0);
+
+  // Context Q&A Chat
   const [contextQuestion, setContextQuestion] = useState("");
-  const [contextAnswer, setContextAnswer] = useState<string | null>(null);
+  const [contextMessages, setContextMessages] = useState<ContextChatMessage[]>([]);
   const [isContextLoading, setIsContextLoading] = useState(false);
 
   const currentBook: BookMetadata = useMemo(() => {
     return getBookBySlug(selectedBookSlug) || ALL_BIBLE_BOOKS[0];
   }, [selectedBookSlug]);
 
-  const chapterTools: ChapterToolsData = useMemo(() => {
-    return getChapterTools(currentBook.slug, selectedChapter);
-  }, [currentBook.slug, selectedChapter]);
-
-  // Load user's saved notes for current chapter from Firestore
+  // Load user's saved My Studies notes & Firestore-cached AI guides when chapter changes
   useEffect(() => {
     let isMounted = true;
+    const chapterKey = `${currentBook.slug}:${selectedChapter}`;
+
     const setBlankState = () => {
       setUserObservationNote("");
       const initialSpacepets: Record<string, { applied: boolean; note: string }> = {};
@@ -166,14 +202,25 @@ export default function BiblePage() {
       setSpacepetsState(initialSpacepets);
     };
 
+    setAiIntro(null);
+    setAiIbs(null);
+    setAiContext(null);
+    setAiTabError({ intro: null, ibs: null, context: null });
+    setGuideCacheKey("");
+    setContextMessages([]);
+    setContextQuestion("");
+
     if (!user?.uid) {
       setBlankState();
+      setGuideCacheKey(chapterKey);
     } else {
       getStudy(user.uid, currentBook.slug, selectedChapter)
         .then((existing) => {
           if (!isMounted) return;
           if (existing) {
-            setUserObservationNote(existing.observations?.facts || existing.keyTakeaway || "");
+            setUserObservationNote(
+              existing.observations?.facts || existing.keyTakeaway || ""
+            );
             setSpacepetsState(existing.spacepetsAnswers || {});
           } else {
             setBlankState();
@@ -182,15 +229,219 @@ export default function BiblePage() {
         .catch(() => {
           if (isMounted) setBlankState();
         });
-    }
 
-    setAiGeneratedText(null);
-    setContextAnswer(null);
+      getCachedChapterGuide(user.uid, currentBook.slug, selectedChapter)
+        .then((cached) => {
+          if (!isMounted) return;
+          if (cached?.intro) setAiIntro(cached.intro);
+          if (cached?.ibs) setAiIbs(cached.ibs);
+          if (cached?.context) setAiContext(cached.context);
+          setGuideCacheKey(chapterKey);
+        })
+        .catch(() => {
+          if (isMounted) setGuideCacheKey(chapterKey);
+        });
+    }
 
     return () => {
       isMounted = false;
     };
   }, [user?.uid, currentBook.slug, selectedChapter]);
+
+  // Generate a single AI guide tab and persist to Firestore cache
+  const generateAiTab = useCallback(
+    async (tab: AiGuideTab, force = false) => {
+      const reqKey = `${currentBook.slug}:${selectedChapter}:${tab}`;
+      if (!force && aiRequestedRef.current.has(reqKey)) return;
+      aiRequestedRef.current.add(reqKey);
+
+      setAiTabLoading((prev) => ({ ...prev, [tab]: true }));
+      setAiTabError((prev) => ({ ...prev, [tab]: null }));
+
+      try {
+        const excerpt = chapterVerses
+          .slice(0, 25)
+          .map((v) => `${v.verse}. ${v.text}`)
+          .join(" ");
+
+        const res = await fetch("/api/ai/chapter-study", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            tab,
+            book: currentBook.name,
+            chapter: selectedChapter,
+            translation,
+            versesText: excerpt,
+            genre: currentBook.genre,
+            literaryMode: currentBook.literaryMode,
+          }),
+        });
+
+        const payload = (await res.json()) as {
+          success?: boolean;
+          data?: AiChapterIntro | AiChapterIbs | AiChapterContext;
+          error?: string;
+        };
+
+        if (!res.ok || !payload.success || !payload.data) {
+          throw new Error(payload.error || "Could not generate chapter guide.");
+        }
+
+        if (tab === "intro") {
+          const introData = payload.data as AiChapterIntro;
+          setAiIntro(introData);
+          if (user?.uid) {
+            void saveCachedChapterGuideSection(
+              user.uid,
+              currentBook.slug,
+              selectedChapter,
+              "intro",
+              introData
+            );
+          }
+        } else if (tab === "ibs") {
+          const ibsData = payload.data as AiChapterIbs;
+          setAiIbs(ibsData);
+          if (user?.uid) {
+            void saveCachedChapterGuideSection(
+              user.uid,
+              currentBook.slug,
+              selectedChapter,
+              "ibs",
+              ibsData
+            );
+          }
+        } else {
+          const contextData = payload.data as AiChapterContext;
+          setAiContext(contextData);
+          if (user?.uid) {
+            void saveCachedChapterGuideSection(
+              user.uid,
+              currentBook.slug,
+              selectedChapter,
+              "context",
+              contextData
+            );
+          }
+        }
+      } catch (err) {
+        aiRequestedRef.current.delete(reqKey);
+        setAiTabError((prev) => ({
+          ...prev,
+          [tab]:
+            err instanceof Error
+              ? err.message
+              : "Failed to generate AI study notes.",
+        }));
+      } finally {
+        setAiTabLoading((prev) => ({ ...prev, [tab]: false }));
+      }
+    },
+    [
+      currentBook.genre,
+      currentBook.literaryMode,
+      currentBook.name,
+      currentBook.slug,
+      selectedChapter,
+      translation,
+      chapterVerses,
+      user?.uid,
+    ]
+  );
+
+  // Auto-generate active AI tab (Intro, IBS, Context) only if not already cached in Firestore
+  useEffect(() => {
+    if (viewMode !== "reader" || !isToolsPanelOpen) return;
+    if (activeToolTab === "commentary") return;
+    const expectedKey = `${currentBook.slug}:${selectedChapter}`;
+    if (guideCacheKey !== expectedKey) return;
+    if (isLoadingVerses) return;
+
+    const alreadyHasData =
+      (activeToolTab === "intro" && Boolean(aiIntro)) ||
+      (activeToolTab === "ibs" && Boolean(aiIbs)) ||
+      (activeToolTab === "context" && Boolean(aiContext));
+
+    if (!alreadyHasData && !aiTabLoading[activeToolTab] && !aiTabError[activeToolTab]) {
+      void generateAiTab(activeToolTab, false);
+    }
+  }, [
+    viewMode,
+    isToolsPanelOpen,
+    activeToolTab,
+    currentBook.slug,
+    selectedChapter,
+    guideCacheKey,
+    isLoadingVerses,
+    aiIntro,
+    aiIbs,
+    aiContext,
+    aiTabLoading,
+    aiTabError,
+    generateAiTab,
+  ]);
+
+  // Fetch real open-web Commentary when Commentary tab or sub-tab is active
+  useEffect(() => {
+    if (viewMode !== "reader" || !isToolsPanelOpen || activeToolTab !== "commentary") {
+      return;
+    }
+
+    let isMounted = true;
+    const cacheKey = `${currentBook.slug}:${selectedChapter}:${commentarySubTab}`;
+    const cached = commentaryCacheRef.current.get(cacheKey);
+    if (cached && commentaryRetryNonce === 0) {
+      setCommentaryData(cached);
+      setCommentaryError(null);
+      setIsCommentaryLoading(false);
+      return;
+    }
+
+    setIsCommentaryLoading(true);
+    setCommentaryError(null);
+
+    fetch(
+      `/api/bible-commentary?bookSlug=${encodeURIComponent(
+        currentBook.slug
+      )}&chapter=${selectedChapter}&source=${encodeURIComponent(commentarySubTab)}`
+    )
+      .then(async (res) => {
+        const data = (await res.json()) as CommentaryResponse & { error?: string };
+        if (!res.ok) {
+          throw new Error(data.error || `HTTP ${res.status}`);
+        }
+        return data;
+      })
+      .then((data) => {
+        if (!isMounted) return;
+        commentaryCacheRef.current.set(cacheKey, data);
+        setCommentaryData(data);
+        setIsCommentaryLoading(false);
+      })
+      .catch((err) => {
+        if (!isMounted) return;
+        setCommentaryData(null);
+        setCommentaryError(
+          err instanceof Error
+            ? err.message
+            : "Unable to load web commentary right now."
+        );
+        setIsCommentaryLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [
+    viewMode,
+    isToolsPanelOpen,
+    activeToolTab,
+    currentBook.slug,
+    selectedChapter,
+    commentarySubTab,
+    commentaryRetryNonce,
+  ]);
 
   // Dynamic Keyword Extraction from active chapter verses
   const dynamicKeywords = useMemo(() => {
@@ -319,8 +570,9 @@ export default function BiblePage() {
     });
   }, [indexFilter, searchQuery]);
 
-  const handleSaveObservationNote = async () => {
+  const handleSaveIbsStudy = async () => {
     if (!user?.uid) return;
+    setIsSavingStudy(true);
     try {
       await saveStudy(user.uid, {
         bookSlug: currentBook.slug,
@@ -333,12 +585,14 @@ export default function BiblePage() {
         },
         interpretations: {},
         spacepetsAnswers: spacepetsState,
-        keyTakeaway: userObservationNote,
+        keyTakeaway: userObservationNote || undefined,
       });
       setIsNoteSaved(true);
-      setTimeout(() => setIsNoteSaved(false), 2500);
+      setTimeout(() => setIsNoteSaved(false), 2600);
     } catch (err) {
-      console.error("Failed to save observation note:", err);
+      console.error("Failed to save IBS study notes:", err);
+    } finally {
+      setIsSavingStudy(false);
     }
   };
 
@@ -363,6 +617,7 @@ export default function BiblePage() {
           observations: { facts: userObservationNote },
           interpretations: {},
           spacepetsAnswers: updated,
+          keyTakeaway: userObservationNote || undefined,
         });
       }
 
@@ -380,39 +635,18 @@ export default function BiblePage() {
     }));
   };
 
-  const handleTriggerAiExegesis = async (mode: "explain" | "spacepets" | "ibs") => {
-    setIsAiLoading(true);
-    try {
-      const sampleText = chapterVerses.slice(0, 10).map((v) => `${v.verse}. ${v.text}`).join(" ");
-      const res = await fetch("/api/ai", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          mode,
-          book: currentBook.name,
-          chapter: selectedChapter,
-          translation,
-          versesText: sampleText,
-        }),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        setAiGeneratedText(data.result);
-      }
-    } catch (err) {
-      console.error("AI Assistant call failed:", err);
-    } finally {
-      setIsAiLoading(false);
-    }
-  };
-
   const handleAskContextQuestion = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!contextQuestion.trim()) return;
+    const trimmed = contextQuestion.trim();
+    if (!trimmed) return;
 
     setIsContextLoading(true);
     try {
+      const excerpt = chapterVerses
+        .slice(0, 15)
+        .map((v) => `${v.verse}. ${v.text}`)
+        .join(" ");
+
       const res = await fetch("/api/ai", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -421,13 +655,24 @@ export default function BiblePage() {
           book: currentBook.name,
           chapter: selectedChapter,
           translation,
-          query: contextQuestion,
+          versesText: excerpt,
+          query: trimmed,
         }),
       });
 
       if (res.ok) {
-        const data = await res.json();
-        setContextAnswer(data.result);
+        const data = (await res.json()) as { result?: string };
+        if (data.result) {
+          setContextMessages((prev) => [
+            ...prev,
+            {
+              id: `${Date.now()}`,
+              question: trimmed,
+              answer: data.result!,
+            },
+          ]);
+          setContextQuestion("");
+        }
       }
     } catch (err) {
       console.error("Context Q&A error:", err);
@@ -966,28 +1211,38 @@ export default function BiblePage() {
                 <BibleToolsPanel
                   book={currentBook}
                   selectedChapter={selectedChapter}
-                  chapterTools={chapterTools}
                   activeToolTab={activeToolTab}
                   onChangeToolTab={setActiveToolTab}
+                  aiIntro={aiIntro}
+                  aiIbs={aiIbs}
+                  aiContext={aiContext}
+                  aiTabLoading={aiTabLoading}
+                  aiTabError={aiTabError}
+                  onRegenerateAiTab={(tab) => void generateAiTab(tab, true)}
                   commentarySubTab={commentarySubTab}
-                  onChangeCommentarySubTab={setCommentarySubTab}
+                  onChangeCommentarySubTab={(sub) => {
+                    setCommentaryRetryNonce(0);
+                    setCommentarySubTab(sub);
+                  }}
+                  commentaryData={commentaryData}
+                  isCommentaryLoading={isCommentaryLoading}
+                  commentaryError={commentaryError}
+                  onRetryCommentary={() => setCommentaryRetryNonce((n) => n + 1)}
                   commentaryVerseFilter={commentaryVerseFilter}
                   onClearVerseFilter={() => setCommentaryVerseFilter("ALL")}
                   dynamicKeywords={dynamicKeywords}
                   userObservationNote={userObservationNote}
                   onChangeObservationNote={setUserObservationNote}
-                  onSaveObservationNote={() => void handleSaveObservationNote()}
+                  onSaveIbsStudy={() => void handleSaveIbsStudy()}
+                  isSavingStudy={isSavingStudy}
                   isNoteSaved={isNoteSaved}
                   spacepetsState={spacepetsState}
                   onToggleSpacepets={handleToggleSpacepets}
                   onSpacepetsNoteChange={handleSpacepetsNoteChange}
-                  isAiLoading={isAiLoading}
-                  aiGeneratedText={aiGeneratedText}
-                  onTriggerAiExegesis={(m) => void handleTriggerAiExegesis(m)}
                   contextQuestion={contextQuestion}
                   onChangeContextQuestion={setContextQuestion}
                   isContextLoading={isContextLoading}
-                  contextAnswer={contextAnswer}
+                  contextMessages={contextMessages}
                   onAskContextQuestion={(e) => void handleAskContextQuestion(e)}
                   onClose={() => setIsToolsPanelOpen(false)}
                 />
