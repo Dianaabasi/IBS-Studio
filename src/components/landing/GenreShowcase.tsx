@@ -134,7 +134,7 @@ export function GenreShowcase() {
                 Genre identifies <em className="text-[#161B26] font-medium">what kind of book it is</em>; tone identifies{" "}
                 <em className="text-[#161B26] font-medium">how a specific passage functions</em>:
               </p>
-              <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2.5 pt-1">
                 <div className="p-3 rounded-xl bg-[#FAF7F2] border border-black/8">
                   <span className="font-bold text-sky-800 block mb-0.5">Descriptive</span>
                   <span className="text-[11px] text-[#475569] leading-snug block">

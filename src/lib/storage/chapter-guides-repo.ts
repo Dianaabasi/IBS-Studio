@@ -35,16 +35,54 @@ export interface AiChapterContext {
   culturalCustoms: string[];
 }
 
+export interface AiStudioFullAnalysis {
+  observation: {
+    summary: string;
+    characters: { name: string; role: string; significance: string }[];
+    repeatedThemes: { word: string; count: number; nuance: string }[];
+  };
+  interpretation: {
+    theologicalHeart: string;
+    exegeticalInsights: { topic: string; explanation: string }[];
+  };
+  application: {
+    summary: string;
+    spacepetsPoints: {
+      letter: string;
+      title: string;
+      takeaway: string;
+      actionStep: string;
+    }[];
+  };
+}
+
+export interface LiveWordLexiconEntry {
+  word: string;
+  verse: number;
+  number: string;
+  language: "Hebrew" | "Greek" | "Aramaic";
+  lemma: string;
+  transliteration: string;
+  pronunciation: string;
+  partOfSpeech: string;
+  usageSummary: string;
+  definition: string;
+  theologicalNote: string;
+}
+
 export interface CachedChapterGuide {
   bookSlug: string;
   chapter: number;
   intro?: AiChapterIntro;
   ibs?: AiChapterIbs;
   context?: AiChapterContext;
+  studio?: AiStudioFullAnalysis;
+  wordStudies?: Record<string, LiveWordLexiconEntry>;
   updatedAt?: string;
 }
 
 export type AiGuideTab = "intro" | "ibs" | "context";
+export type AnyGuideSection = AiGuideTab | "studio";
 
 function guideDocId(bookSlug: string, chapter: number): string {
   return `${bookSlug.toLowerCase()}-${chapter}`;
@@ -84,6 +122,10 @@ function writeLocalGuide(
     const merged: CachedChapterGuide = {
       ...existing,
       ...partial,
+      wordStudies: {
+        ...(existing.wordStudies || {}),
+        ...(partial.wordStudies || {}),
+      },
       bookSlug,
       chapter,
       updatedAt: new Date().toISOString(),
@@ -114,7 +156,7 @@ export async function getCachedChapterGuide(
   return readLocalGuide(uid, bookSlug, chapter);
 }
 
-export async function saveCachedChapterGuideSection<T extends AiGuideTab>(
+export async function saveCachedChapterGuideSection<T extends AnyGuideSection>(
   uid: string,
   bookSlug: string,
   chapter: number,
@@ -123,7 +165,9 @@ export async function saveCachedChapterGuideSection<T extends AiGuideTab>(
     ? AiChapterIntro
     : T extends "ibs"
     ? AiChapterIbs
-    : AiChapterContext
+    : T extends "context"
+    ? AiChapterContext
+    : AiStudioFullAnalysis
 ): Promise<void> {
   const partial: Partial<CachedChapterGuide> = {
     bookSlug,
@@ -139,5 +183,31 @@ export async function saveCachedChapterGuideSection<T extends AiGuideTab>(
     await setDoc(ref, partial, { merge: true });
   } catch (err) {
     console.warn("Could not write chapter guide to Firestore (deploy firestore.rules if needed):", err);
+  }
+}
+
+export async function saveCachedWordStudy(
+  uid: string,
+  bookSlug: string,
+  chapter: number,
+  cacheKey: string,
+  entry: LiveWordLexiconEntry
+): Promise<void> {
+  const partial: Partial<CachedChapterGuide> = {
+    bookSlug,
+    chapter,
+    wordStudies: {
+      [cacheKey]: entry,
+    },
+    updatedAt: new Date().toISOString(),
+  };
+
+  writeLocalGuide(uid, bookSlug, chapter, partial);
+
+  try {
+    const ref = doc(db, "users", uid, "chapterGuides", guideDocId(bookSlug, chapter));
+    await setDoc(ref, partial, { merge: true });
+  } catch (err) {
+    console.warn("Could not write word study to Firestore:", err);
   }
 }

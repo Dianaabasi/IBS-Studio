@@ -793,8 +793,8 @@ export default function BiblePage() {
                 }`}
               >
                 {/* Top Control Bar */}
-                <div className="rounded-2xl surface-card p-3 sm:p-4 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
+                <div className="rounded-2xl surface-card p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
                     <IconButton
                       variant="soft"
                       size="md"
@@ -865,7 +865,7 @@ export default function BiblePage() {
                       </IconButton>
 
                       {isFontAdjusterOpen && (
-                        <div className="absolute right-0 top-12 z-40 w-64 rounded-2xl surface-elevated bg-white border border-black/10 p-4 space-y-3.5 text-xs text-[#161B26]">
+                        <div className="absolute right-0 top-12 z-40 w-64 max-w-[calc(100vw-2rem)] rounded-2xl surface-elevated bg-white border border-black/10 p-4 space-y-3.5 text-xs text-[#161B26]">
                           <div className="flex items-center justify-between pb-2 border-b border-black/8">
                             <span className="font-bold text-[#0F2042]">Text Preferences</span>
                             <IconButton
@@ -968,7 +968,7 @@ export default function BiblePage() {
                     type="button"
                     onClick={handlePrevChapter}
                     aria-label="Previous chapter"
-                    className="min-h-[36px] px-2 hover:text-[#0F2042] flex items-center gap-1 cursor-pointer transition-colors"
+                    className="min-h-[44px] sm:min-h-[36px] px-2.5 hover:text-[#0F2042] flex items-center gap-1 cursor-pointer transition-colors"
                   >
                     <ChevronLeftIcon className="w-4 h-4" />
                     <span className="hidden sm:inline font-medium">Prev</span>
@@ -982,7 +982,7 @@ export default function BiblePage() {
                     type="button"
                     onClick={handleNextChapter}
                     aria-label="Next chapter"
-                    className="min-h-[36px] px-2 hover:text-[#0F2042] flex items-center gap-1 cursor-pointer transition-colors"
+                    className="min-h-[44px] sm:min-h-[36px] px-2.5 hover:text-[#0F2042] flex items-center gap-1 cursor-pointer transition-colors"
                   >
                     <span className="hidden sm:inline font-medium">
                       {selectedChapter < currentBook.chaptersCount ? `Ch. ${selectedChapter + 1}` : "Next Book"}
@@ -1177,7 +1177,7 @@ export default function BiblePage() {
                                     e.stopPropagation();
                                     handlePlaySpecificVerse(v.verse);
                                   }}
-                                  className="p-1.5 rounded-full hover:bg-black/5 text-[#64748B] hover:text-[#0F2042] cursor-pointer"
+                                  className="min-w-[36px] min-h-[36px] sm:min-w-0 sm:min-h-0 p-2 sm:p-1.5 flex items-center justify-center rounded-full hover:bg-black/5 text-[#64748B] hover:text-[#0F2042] cursor-pointer"
                                 >
                                   <VolumeIcon className="w-3.5 h-3.5" />
                                 </button>
@@ -1188,7 +1188,7 @@ export default function BiblePage() {
                                     e.stopPropagation();
                                     handleCopyVerse(v.verse, v.text);
                                   }}
-                                  className="p-1.5 rounded-full hover:bg-black/5 text-[#64748B] hover:text-[#0F2042] cursor-pointer"
+                                  className="min-w-[36px] min-h-[36px] sm:min-w-0 sm:min-h-0 p-2 sm:p-1.5 flex items-center justify-center rounded-full hover:bg-black/5 text-[#64748B] hover:text-[#0F2042] cursor-pointer"
                                 >
                                   {isCopied ? (
                                     <CheckIcon className="w-3.5 h-3.5 text-emerald-700" />

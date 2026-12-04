@@ -40,7 +40,7 @@ export function PillTabs<T extends string = string>({
       className={twMerge(
         clsx(
           "inline-flex items-center gap-1 p-1.5 rounded-full bg-white border border-black/6 shadow-[0_2px_10px_-2px_rgba(28,30,38,0.08)] max-w-full overflow-x-auto",
-          fullWidth && "w-full grid",
+          fullWidth && "flex w-full sm:grid",
           className
         )
       )}
@@ -64,8 +64,8 @@ export function PillTabs<T extends string = string>({
               "transition-colors duration-150 ease-out active:scale-[0.96]",
               "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C1E26]",
               size === "sm"
-                ? "min-h-[34px] px-3.5 py-1.5 text-xs"
-                : "min-h-[40px] px-4 py-2 text-xs sm:text-sm",
+                ? "min-h-[38px] sm:min-h-[34px] px-3.5 py-1.5 text-xs"
+                : "min-h-[42px] sm:min-h-[40px] px-4 py-2 text-xs sm:text-sm",
               isActive
                 ? "text-white"
                 : "text-[#475569] hover:text-[#1C1E26]"

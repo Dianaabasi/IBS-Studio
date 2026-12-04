@@ -40,6 +40,25 @@ export function AppSidebar({ onCloseMobile }: AppSidebarProps) {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [tempLanguage, setTempLanguage] = useState<LanguageCode>(language);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  const [lastStudioHref, setLastStudioHref] = useState("/study/genesis/1");
+
+  const photoUrl = user?.photoURL || null;
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [photoUrl]);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("ibs_last_studio_path");
+      if (saved && saved.startsWith("/study/")) {
+        setLastStudioHref(saved);
+      }
+    } catch {
+      // ignore
+    }
+  }, [pathname]);
 
   useEffect(() => {
     if (!isLanguageModalOpen && !isLogoutModalOpen && !isProfileOpen) return;
@@ -69,7 +88,7 @@ export function AppSidebar({ onCloseMobile }: AppSidebarProps) {
     },
     {
       label: t("nav.studyStudio", "Study Studio"),
-      href: "/study/philippians/1",
+      href: lastStudioHref,
       icon: SparklesIcon,
       isActive: pathname.startsWith("/study"),
     },
@@ -195,8 +214,19 @@ export function AppSidebar({ onCloseMobile }: AppSidebarProps) {
               className="w-full min-h-[52px] flex items-center justify-between p-2.5 text-left hover:bg-[#FAF7F2] transition-colors duration-150 cursor-pointer"
             >
               <div className="flex items-center gap-2.5 min-w-0 pr-1">
-                <div className="w-8 h-8 rounded-full bg-[#0F2042] text-[#F3E5AB] font-bold text-xs flex items-center justify-center shrink-0">
-                  {initial}
+                <div className="w-8 h-8 rounded-full bg-[#0F2042] text-[#F3E5AB] font-bold text-xs flex items-center justify-center shrink-0 overflow-hidden border border-black/10">
+                  {photoUrl && !avatarFailed ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={photoUrl}
+                      alt={displayName}
+                      referrerPolicy="no-referrer"
+                      onError={() => setAvatarFailed(true)}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    initial
+                  )}
                 </div>
                 <div className="min-w-0 truncate">
                   <p className="text-xs font-bold text-[#0F2042] truncate leading-tight">
@@ -493,8 +523,19 @@ export function AppSidebar({ onCloseMobile }: AppSidebarProps) {
               </IconButton>
 
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-full bg-[#0F2042] text-[#F3E5AB] font-bold text-lg flex items-center justify-center">
-                  {initial}
+                <div className="w-12 h-12 rounded-full bg-[#0F2042] text-[#F3E5AB] font-bold text-lg flex items-center justify-center shrink-0 overflow-hidden border border-black/10">
+                  {photoUrl && !avatarFailed ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={photoUrl}
+                      alt={displayName}
+                      referrerPolicy="no-referrer"
+                      onError={() => setAvatarFailed(true)}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    initial
+                  )}
                 </div>
                 <div>
                   <h3 id="profile-modal-title" className="text-xl font-bold text-[#0F2042]">{displayName}</h3>

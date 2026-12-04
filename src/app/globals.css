@@ -255,3 +255,39 @@ a {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Print Layout Helpers */
+.print-only {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 14mm 15mm;
+  }
+
+  body {
+    background: #FFFFFF !important;
+    color: #111827 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-study-dossier:not(:last-child) {
+    break-after: page;
+    page-break-after: always;
+  }
+}

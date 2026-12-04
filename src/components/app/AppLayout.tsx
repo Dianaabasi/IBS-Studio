@@ -36,7 +36,7 @@ export function AppLayout({ children }: AppLayoutProps) {
 
       <div className="min-h-screen bg-[#FAF7F2] text-[#161B26] flex overflow-x-hidden font-sans">
         {/* Desktop Fixed Left Sidebar */}
-        <div className="hidden lg:block fixed inset-y-0 left-0 w-64 z-30">
+        <div className="no-print hidden lg:block fixed inset-y-0 left-0 w-64 z-30">
           <AppSidebar />
         </div>
 
@@ -81,9 +81,9 @@ export function AppLayout({ children }: AppLayoutProps) {
         </AnimatePresence>
 
         {/* Main Content Area */}
-        <div className="flex-1 flex flex-col min-w-0 lg:pl-64">
+        <div className="flex-1 flex flex-col min-w-0 lg:pl-64 print:pl-0">
           {/* Mobile / Tablet Top Bar */}
-          <header className="lg:hidden sticky top-0 z-20 flex items-center justify-between px-4 py-2.5 bg-white/90 border-b border-black/8 backdrop-blur-md">
+          <header className="no-print lg:hidden sticky top-0 z-20 flex items-center justify-between px-4 py-2.5 bg-white/90 border-b border-black/8 backdrop-blur-md">
             <Link
               href="/dashboard"
               className="flex items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F2042]"
@@ -113,7 +113,7 @@ export function AppLayout({ children }: AppLayoutProps) {
           </header>
 
           {/* Page Content Body */}
-          <main id="app-main-content" className="flex-1 w-full p-4 sm:p-6 lg:p-8">
+          <main id="app-main-content" className="flex-1 w-full p-4 sm:p-6 lg:p-8 print:p-0">
             {children}
           </main>
         </div>

@@ -446,7 +446,7 @@ export function Navbar() {
               </nav>
 
               {!user && (
-                <div className="pt-3 mt-3 border-t border-black/8 grid grid-cols-2 gap-2.5">
+                <div className="pt-3 mt-3 border-t border-black/8 grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5">
                   <Button
                     variant="soft"
                     size="md"

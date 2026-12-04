@@ -374,10 +374,10 @@ export function BibleBookView({
                     e.stopPropagation();
                     onToggleChapterBookmark(chNum);
                   }}
-                  className={`absolute top-1 right-1 w-6 h-6 rounded-full flex items-center justify-center transition-[opacity,background-color,color,transform] duration-150 active:scale-[0.92] cursor-pointer ${
+                  className={`absolute top-1 right-1 w-7 h-7 sm:w-6 sm:h-6 rounded-full flex items-center justify-center transition-[opacity,background-color,color,transform] duration-150 active:scale-[0.92] cursor-pointer ${
                     isSaved
                       ? "opacity-100 text-[#855E1B] hover:bg-[#F3E5AB]/70"
-                      : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-[#64748B] hover:text-[#855E1B] hover:bg-black/5"
+                      : "opacity-75 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 text-[#64748B] hover:text-[#855E1B] hover:bg-black/5"
                   }`}
                 >
                   <BookmarkIcon

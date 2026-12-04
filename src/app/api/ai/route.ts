@@ -54,7 +54,7 @@ function postGeminiIpv4(url: string, body: unknown): Promise<GeminiPayload> {
 }
 
 interface AiRequestBody {
-  mode: "explain" | "ibs" | "spacepets" | "context" | "qa";
+  mode: "explain" | "ibs" | "spacepets" | "context" | "qa" | "review";
   book: string;
   chapter: number;
   translation?: string;
@@ -168,6 +168,12 @@ function buildPrompt(
       return `${base}\nGenerate practical SPACEPETS application points for ${book} ${chapter}: S (Sin to confess), P (Promise to claim), A (Attitude to adjust), C (Command to obey), E (Example to follow), P (Prayer to echo), E (Error to avoid), T (Truth to believe), S (Something to praise God for).`;
     case "context":
       return `${base}\nExplain the historical era, geographical setting, ancient cultural customs, and original recipient situation for ${book} ${chapter}.`;
+    case "review":
+      return `${base}${
+        versesText ? `\nPassage excerpt:\n"""\n${versesText.slice(0, 1500)}\n"""\n` : ""
+      }\nReview the student's Inductive Bible Study notes below for ${book} ${chapter}:\n"""\n${
+        query || "(Student has not entered notes yet — offer guiding encouragement and 3 sharp things to look for in this chapter.)"
+      }\n"""\nProvide warm, faithful, text-grounded inductive coaching in Markdown with:\n### What You Observed Well\n- 1-2 specific affirmations tied to ${book} ${chapter}.\n### Exegetical Sharpening\n- 2-3 concise insights deepening their Main Idea, Connectors, Context, Cross-References, or Unanswered Questions (citing verse numbers like **v. 4**).\n### Christ-Centred Encouragement\n- 1-2 sentences anchoring their application in Christ and the Gospel.`;
     case "qa":
       return `${base}\nAnswer this reader question about ${book} ${chapter}: "${query}".\nFormat your reply cleanly in Markdown with:\n- A crisp 1-2 sentence direct answer up front.\n- A short **Key Insights** section with 2-3 concise bullet points citing specific verses (e.g., **v. 4**).\n- A brief **Takeaway** sentence at the end.\nKeep it well-proportioned, accurate, and easy to scan.`;
     default:

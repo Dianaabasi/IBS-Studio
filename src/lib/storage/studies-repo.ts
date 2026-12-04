@@ -24,6 +24,22 @@ function userStudiesCollection(uid: string) {
   return collection(db, "users", uid, "studies");
 }
 
+function stripUndefinedDeep<T>(val: T): T {
+  if (Array.isArray(val)) {
+    return val.map((item) => stripUndefinedDeep(item)) as unknown as T;
+  }
+  if (val && typeof val === "object") {
+    const cleaned: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
+      if (v !== undefined) {
+        cleaned[k] = stripUndefinedDeep(v);
+      }
+    }
+    return cleaned as T;
+  }
+  return val;
+}
+
 function normalizeStudyDoc(
   uid: string,
   docId: string,
@@ -55,6 +71,10 @@ function normalizeStudyDoc(
         : {},
     keyTakeaway:
       typeof data.keyTakeaway === "string" ? data.keyTakeaway : undefined,
+    aiReviewSummary:
+      typeof data.aiReviewSummary === "string"
+        ? data.aiReviewSummary
+        : undefined,
   };
 }
 
@@ -95,27 +115,99 @@ export async function saveStudy(
     ? (existing.data() as Record<string, unknown>)
     : null;
 
-  const payload: UserStudyNote = {
+  const existingObs =
+    existingData?.observations && typeof existingData.observations === "object"
+      ? (existingData.observations as UserStudyNote["observations"])
+      : {};
+  const existingInt =
+    existingData?.interpretations &&
+    typeof existingData.interpretations === "object"
+      ? (existingData.interpretations as UserStudyNote["interpretations"])
+      : {};
+  const existingSpacepets =
+    existingData?.spacepetsAnswers &&
+    typeof existingData.spacepetsAnswers === "object"
+      ? (existingData.spacepetsAnswers as UserStudyNote["spacepetsAnswers"])
+      : {};
+
+  // Deep-merge nested maps so quick saves from /bible IBS never wipe out Study Studio fields
+  const mergedObservations = stripUndefinedDeep({
+    ...existingObs,
+    ...(study.observations ?? {}),
+  });
+  const mergedInterpretations = stripUndefinedDeep({
+    ...existingInt,
+    ...(study.interpretations ?? {}),
+  });
+  const mergedSpacepets = stripUndefinedDeep({
+    ...existingSpacepets,
+    ...(study.spacepetsAnswers ?? {}),
+  });
+
+  // Preserve completed status if already completed unless explicitly saved again
+  const resolvedStatus: UserStudyNote["status"] =
+    study.status === "completed" || existingData?.status === "completed"
+      ? study.status === "completed"
+        ? "completed"
+        : study.mode === "analysis" && existingData?.status === "completed"
+        ? "completed"
+        : study.status
+      : "in-progress";
+
+  const resolvedKeyTakeaway =
+    study.keyTakeaway !== undefined
+      ? study.keyTakeaway
+      : typeof existingData?.keyTakeaway === "string"
+      ? existingData.keyTakeaway
+      : undefined;
+
+  const resolvedAiReview =
+    study.aiReviewSummary !== undefined
+      ? study.aiReviewSummary
+      : typeof existingData?.aiReviewSummary === "string"
+      ? existingData.aiReviewSummary
+      : undefined;
+
+  const payload = stripUndefinedDeep<UserStudyNote>({
     id: docId,
     userId: uid,
     bookSlug: study.bookSlug.toLowerCase().trim(),
     bookName: study.bookName,
     chapterNumber: study.chapterNumber,
-    status: study.status,
+    status: resolvedStatus,
     mode: study.mode,
-    observations: study.observations ?? {},
-    interpretations: study.interpretations ?? {},
-    spacepetsAnswers: study.spacepetsAnswers ?? {},
-    ...(study.keyTakeaway !== undefined ? { keyTakeaway: study.keyTakeaway } : {}),
+    observations: mergedObservations,
+    interpretations: mergedInterpretations,
+    spacepetsAnswers: mergedSpacepets,
+    ...(resolvedKeyTakeaway !== undefined ? { keyTakeaway: resolvedKeyTakeaway } : {}),
+    ...(resolvedAiReview !== undefined ? { aiReviewSummary: resolvedAiReview } : {}),
     createdAt:
       (typeof existingData?.createdAt === "string"
         ? existingData.createdAt
         : study.createdAt) || now,
     updatedAt: now,
-  };
+  });
 
   await setDoc(ref, payload, { merge: true });
   return payload;
+}
+
+export async function updateStudyStatus(
+  uid: string,
+  bookSlug: string,
+  chapterNumber: number,
+  status: UserStudyNote["status"]
+): Promise<void> {
+  const docId = makeStudyDocId(bookSlug, chapterNumber);
+  const ref = doc(db, "users", uid, "studies", docId);
+  await setDoc(
+    ref,
+    {
+      status,
+      updatedAt: new Date().toISOString(),
+    },
+    { merge: true }
+  );
 }
 
 export async function deleteStudy(

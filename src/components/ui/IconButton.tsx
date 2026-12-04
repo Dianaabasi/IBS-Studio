@@ -25,7 +25,7 @@ const VARIANT_CLASSES: Record<IconButtonVariant, string> = {
 };
 
 const SIZE_CLASSES: Record<IconButtonSize, string> = {
-  sm: "w-9 h-9 text-[15px]",
+  sm: "w-10 h-10 sm:w-9 sm:h-9 text-[15px]",
   md: "w-10 h-10 text-[18px]",
   lg: "w-11 h-11 text-[20px]",
 };

@@ -6,7 +6,8 @@ import type {
   AiChapterContext,
   AiChapterIbs,
   AiChapterIntro,
-  AiGuideTab,
+  AiStudioFullAnalysis,
+  AnyGuideSection,
 } from "@/lib/storage/chapter-guides-repo";
 
 dns.setDefaultResultOrder("ipv4first");
@@ -15,7 +16,7 @@ if (typeof net.setDefaultAutoSelectFamilyAttemptTimeout === "function") {
 }
 
 interface ChapterStudyRequest {
-  tab: AiGuideTab;
+  tab: AnyGuideSection;
   book: string;
   chapter: number;
   translation?: string;
@@ -137,6 +138,36 @@ JSON Schema:
 Include 3 to 4 items in "observationQuestions", 3 to 4 items in "keyTerms", and only the 3 to 4 MOST fitting SPACEPETS lenses in "suggestedSpacepets" (choosing from S=Sin to confess, P=Promise to claim, A=Attitude to adjust, C=Command to obey, E=Example to follow, P=Prayer to echo, E=Error to avoid, T=Truth to believe, S=Something to praise).`;
   }
 
+  if (tab === "studio") {
+    return `${header}
+
+JSON Schema:
+{
+  "observation": {
+    "summary": "2-3 sentences giving an executive inductive observation overview of ${book} ${chapter}.",
+    "characters": [
+      { "name": "Person or group in ${book} ${chapter}", "role": "Brief role", "significance": "1 concise sentence on their role in this chapter." }
+    ],
+    "repeatedThemes": [
+      { "word": "Key theme/term", "count": 3, "nuance": "Short note on how it threads through ${book} ${chapter}." }
+    ]
+  },
+  "interpretation": {
+    "theologicalHeart": "2-3 rich sentences stating the central theological meaning and authorial burden of ${book} ${chapter}.",
+    "exegeticalInsights": [
+      { "topic": "Specific verse range or theological motif in ${book} ${chapter}", "explanation": "2 concise sentences of text-grounded exegesis." }
+    ]
+  },
+  "application": {
+    "summary": "1-2 sentences introducing how ${book} ${chapter} transforms heart and practice.",
+    "spacepetsPoints": [
+      { "letter": "P", "title": "Promise to Claim", "takeaway": "1-2 sentences applying this chapter.", "actionStep": "1 concrete, practical step for this week." }
+    ]
+  }
+}
+Include 2-4 characters, 4 repeatedThemes, 3-4 exegeticalInsights, and 4 fitting spacepetsPoints.`;
+  }
+
   return `${header}
 
 JSON Schema:
@@ -150,13 +181,183 @@ JSON Schema:
 }`;
 }
 
+function getResponseSchemaForTab(tab: AnyGuideSection) {
+  if (tab === "intro") {
+    return {
+      type: "OBJECT",
+      properties: {
+        title: { type: "STRING" },
+        bigIdea: { type: "STRING" },
+        keyVerse: {
+          type: "OBJECT",
+          properties: {
+            reference: { type: "STRING" },
+            text: { type: "STRING" },
+          },
+          required: ["reference", "text"],
+        },
+        chapterFlow: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            properties: {
+              verses: { type: "STRING" },
+              summary: { type: "STRING" },
+            },
+            required: ["verses", "summary"],
+          },
+        },
+        christocentricConnection: { type: "STRING" },
+      },
+      required: ["title", "bigIdea", "keyVerse", "chapterFlow", "christocentricConnection"],
+    };
+  }
+
+  if (tab === "ibs") {
+    return {
+      type: "OBJECT",
+      properties: {
+        observationQuestions: {
+          type: "ARRAY",
+          items: { type: "STRING" },
+        },
+        keyTerms: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            properties: {
+              term: { type: "STRING" },
+              meaning: { type: "STRING" },
+            },
+            required: ["term", "meaning"],
+          },
+        },
+        suggestedSpacepets: {
+          type: "ARRAY",
+          items: {
+            type: "OBJECT",
+            properties: {
+              letter: { type: "STRING" },
+              title: { type: "STRING" },
+              prompt: { type: "STRING" },
+            },
+            required: ["letter", "title", "prompt"],
+          },
+        },
+      },
+      required: ["observationQuestions", "keyTerms", "suggestedSpacepets"],
+    };
+  }
+
+  if (tab === "studio") {
+    return {
+      type: "OBJECT",
+      properties: {
+        observation: {
+          type: "OBJECT",
+          properties: {
+            summary: { type: "STRING" },
+            characters: {
+              type: "ARRAY",
+              items: {
+                type: "OBJECT",
+                properties: {
+                  name: { type: "STRING" },
+                  role: { type: "STRING" },
+                  significance: { type: "STRING" },
+                },
+                required: ["name", "role", "significance"],
+              },
+            },
+            repeatedThemes: {
+              type: "ARRAY",
+              items: {
+                type: "OBJECT",
+                properties: {
+                  word: { type: "STRING" },
+                  count: { type: "INTEGER" },
+                  nuance: { type: "STRING" },
+                },
+                required: ["word", "count", "nuance"],
+              },
+            },
+          },
+          required: ["summary", "characters", "repeatedThemes"],
+        },
+        interpretation: {
+          type: "OBJECT",
+          properties: {
+            theologicalHeart: { type: "STRING" },
+            exegeticalInsights: {
+              type: "ARRAY",
+              items: {
+                type: "OBJECT",
+                properties: {
+                  topic: { type: "STRING" },
+                  explanation: { type: "STRING" },
+                },
+                required: ["topic", "explanation"],
+              },
+            },
+          },
+          required: ["theologicalHeart", "exegeticalInsights"],
+        },
+        application: {
+          type: "OBJECT",
+          properties: {
+            summary: { type: "STRING" },
+            spacepetsPoints: {
+              type: "ARRAY",
+              items: {
+                type: "OBJECT",
+                properties: {
+                  letter: { type: "STRING" },
+                  title: { type: "STRING" },
+                  takeaway: { type: "STRING" },
+                  actionStep: { type: "STRING" },
+                },
+                required: ["letter", "title", "takeaway", "actionStep"],
+              },
+            },
+          },
+          required: ["summary", "spacepetsPoints"],
+        },
+      },
+      required: ["observation", "interpretation", "application"],
+    };
+  }
+
+  return {
+    type: "OBJECT",
+    properties: {
+      historicalEra: { type: "STRING" },
+      originalAudience: { type: "STRING" },
+      geographicalSetting: { type: "STRING" },
+      culturalCustoms: {
+        type: "ARRAY",
+        items: { type: "STRING" },
+      },
+    },
+    required: ["historicalEra", "originalAudience", "geographicalSetting", "culturalCustoms"],
+  };
+}
+
 function parseJsonFromGeminiText(rawText: string): unknown {
   const cleaned = rawText
     .trim()
     .replace(/^```(?:json)?\s*/i, "")
     .replace(/\s*```$/i, "")
     .trim();
-  return JSON.parse(cleaned);
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const firstBrace = cleaned.indexOf("{");
+    const lastBrace = cleaned.lastIndexOf("}");
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+      return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+    }
+    throw new SyntaxError("Invalid JSON returned by Gemini");
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -164,9 +365,9 @@ export async function POST(req: NextRequest) {
     const body = (await req.json()) as ChapterStudyRequest;
     const { tab, book, chapter } = body;
 
-    if (!tab || !["intro", "ibs", "context"].includes(tab) || !book || !chapter) {
+    if (!tab || !["intro", "ibs", "context", "studio"].includes(tab) || !book || !chapter) {
       return NextResponse.json(
-        { error: "tab (intro|ibs|context), book, and chapter are required" },
+        { error: "tab (intro|ibs|context|studio), book, and chapter are required" },
         { status: 400 }
       );
     }
@@ -187,8 +388,9 @@ export async function POST(req: NextRequest) {
       contents: [{ parts: [{ text: promptText }] }],
       generationConfig: {
         temperature: 0.35,
-        maxOutputTokens: 1200,
+        maxOutputTokens: tab === "studio" ? 3200 : 2048,
         responseMimeType: "application/json",
+        responseSchema: getResponseSchemaForTab(tab),
       },
     };
 
@@ -223,7 +425,8 @@ export async function POST(req: NextRequest) {
     const parsed = parseJsonFromGeminiText(rawText) as
       | AiChapterIntro
       | AiChapterIbs
-      | AiChapterContext;
+      | AiChapterContext
+      | AiStudioFullAnalysis;
 
     return NextResponse.json({
       success: true,

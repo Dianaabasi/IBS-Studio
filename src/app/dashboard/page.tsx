@@ -54,6 +54,7 @@ export default function DashboardPage() {
   const [dailyVerse, setDailyVerse] = useState<DailyVerseData | null>(null);
   const [verseLoading, setVerseLoading] = useState(true);
   const [verseError, setVerseError] = useState(false);
+  const [selectedActivityDayKey, setSelectedActivityDayKey] = useState<string | null>(null);
 
   useEffect(() => {
     const hour = new Date().getHours();
@@ -340,7 +341,7 @@ export default function DashboardPage() {
         {/* 5. REAL 7-DAY STUDY ACTIVITY STRIP */}
         <section
           aria-label="7-day study activity"
-          className="rounded-2xl surface-card p-5 sm:p-6 space-y-4"
+          className="rounded-2xl surface-card p-4 sm:p-6 space-y-4 overflow-hidden"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -349,43 +350,78 @@ export default function DashboardPage() {
                 Last 7 Days Activity
               </h2>
             </div>
-            <span className="text-xs text-[#64748B]">
-              Study sessions recorded per day
-            </span>
+            {(() => {
+              const selectedDay = stats.weeklyActivity.find(
+                (d) => d.dateKey === selectedActivityDayKey
+              );
+              if (selectedDay) {
+                return (
+                  <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#FAF5E4] text-[#855E1B] border border-[#C5A059]/35 tabular-nums">
+                    {selectedDay.dayLabel}: {selectedDay.count}{" "}
+                    {selectedDay.count === 1 ? "study" : "studies"}
+                  </span>
+                );
+              }
+              return (
+                <span className="text-xs text-[#64748B]">
+                  Study sessions recorded per day
+                </span>
+              );
+            })()}
           </div>
 
-          <div className="h-28 flex items-end justify-between gap-2 sm:gap-4 pt-4">
+          <div className="grid grid-cols-7 gap-1.5 sm:gap-4 pt-3 sm:pt-6">
             {stats.weeklyActivity.map((day) => {
               const heightPercent =
-                day.count === 0 ? 10 : Math.max(22, Math.round((day.count / maxWeeklyCount) * 100));
+                day.count === 0
+                  ? 12
+                  : Math.max(24, Math.round((day.count / maxWeeklyCount) * 100));
+              const isSelected = selectedActivityDayKey === day.dateKey;
 
               return (
                 <button
                   key={day.dateKey}
                   type="button"
+                  aria-pressed={isSelected}
+                  onClick={() =>
+                    setSelectedActivityDayKey((prev) =>
+                      prev === day.dateKey ? null : day.dateKey
+                    )
+                  }
                   aria-label={`${day.dayLabel} (${day.dateKey}): ${day.count} ${
                     day.count === 1 ? "study" : "studies"
                   }`}
-                  className="flex-1 flex flex-col items-center gap-2 h-full justify-end group cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F2042] rounded-lg"
+                  className="relative min-w-0 flex flex-col items-center gap-1.5 sm:gap-2 group cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F2042] rounded-lg py-1"
                 >
-                  <span className="opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150 text-[10px] font-semibold bg-[#0F2042] text-white px-2 py-0.5 rounded whitespace-nowrap pointer-events-none tabular-nums">
+                  {/* Desktop hover/focus tooltip (out of flow so it never widens the column) */}
+                  <span className="hidden sm:inline-block opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150 absolute -top-6 left-1/2 -translate-x-1/2 text-[10px] font-semibold bg-[#0F2042] text-white px-2 py-0.5 rounded whitespace-nowrap pointer-events-none tabular-nums z-10 shadow-xs">
                     {day.count} {day.count === 1 ? "study" : "studies"}
                   </span>
 
-                  <span
-                    style={{ height: `${heightPercent}%` }}
-                    className={`w-full max-w-[44px] rounded-lg transition-colors duration-150 block ${
-                      day.count === 0
-                        ? "bg-[#EAE3D5]/70"
-                        : day.isToday
-                        ? "bg-[#0F2042] ring-2 ring-[#C5A059]/60"
-                        : "bg-[#9E7324] group-hover:bg-[#855E1B]"
-                    }`}
-                  />
+                  {/* Mobile always-visible compact count */}
+                  <span className="sm:hidden text-[10px] font-bold text-[#64748B] tabular-nums leading-none">
+                    {day.count}
+                  </span>
+
+                  {/* Bar track with fixed height so percentage scales cleanly */}
+                  <div className="h-20 sm:h-24 w-full flex items-end justify-center">
+                    <span
+                      style={{ height: `${heightPercent}%` }}
+                      className={`w-full max-w-[36px] sm:max-w-[44px] rounded-md sm:rounded-lg transition-colors duration-150 block ${
+                        day.count === 0
+                          ? "bg-[#EAE3D5]/70"
+                          : day.isToday
+                          ? "bg-[#0F2042] ring-2 ring-[#C5A059]/60"
+                          : "bg-[#9E7324] group-hover:bg-[#855E1B]"
+                      } ${isSelected ? "ring-2 ring-[#0F2042]" : ""}`}
+                    />
+                  </div>
 
                   <span
-                    className={`text-[11px] font-semibold ${
-                      day.isToday ? "text-[#0F2042] font-bold" : "text-[#64748B]"
+                    className={`text-[10px] sm:text-[11px] font-semibold truncate max-w-full ${
+                      day.isToday || isSelected
+                        ? "text-[#0F2042] font-bold"
+                        : "text-[#64748B]"
                     }`}
                   >
                     {day.dayLabel}

@@ -4,8 +4,8 @@ export default function DashboardLoading() {
       <div className="max-w-5xl mx-auto space-y-6 animate-pulse">
         {/* Greeting skeleton */}
         <div className="space-y-2">
-          <div className="h-9 w-64 rounded-xl bg-[#EAE3D5]" />
-          <div className="h-4 w-80 rounded-lg bg-[#EAE3D5]/80" />
+          <div className="h-9 w-full max-w-64 rounded-xl bg-[#EAE3D5]" />
+          <div className="h-4 w-full max-w-80 rounded-lg bg-[#EAE3D5]/80" />
         </div>
 
         {/* Daily verse skeleton */}

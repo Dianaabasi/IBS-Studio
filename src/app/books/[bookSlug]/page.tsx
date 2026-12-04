@@ -3,6 +3,7 @@
 import { use } from "react";
 import Link from "next/link";
 import { AppLayout } from "@/components/app/AppLayout";
+import { useStudies } from "@/hooks/useStudies";
 import { getBookBySlug, BOOKS_CATALOG } from "@/lib/bible-data/books-catalog";
 import {
   BookOpenIcon,
@@ -23,8 +24,14 @@ interface BookPageProps {
 
 export default function BookOverviewPage({ params }: BookPageProps) {
   const resolvedParams = use(params);
-  const bookSlug = resolvedParams.bookSlug || "philippians";
+  const bookSlug = resolvedParams.bookSlug || "genesis";
   const book = getBookBySlug(bookSlug) || BOOKS_CATALOG[0];
+  const { studies } = useStudies();
+  const studyMap = new Map(
+    studies
+      .filter((s) => s.bookSlug.toLowerCase() === book.slug.toLowerCase())
+      .map((s) => [s.chapterNumber, s])
+  );
 
   const chapters = Array.from({ length: book.chaptersCount }, (_, i) => i + 1);
 
@@ -208,12 +215,14 @@ export default function BookOverviewPage({ params }: BookPageProps) {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {chapters.map((chNum) => {
-              const isCh1 = chNum === 1;
+              const savedStudy = studyMap.get(chNum);
+              const isCompleted = savedStudy?.status === "completed";
+              const isInProgress = Boolean(savedStudy && !isCompleted);
               return (
                 <div
                   key={chNum}
                   className={`rounded-2xl p-5 border flex flex-col justify-between gap-4 ${
-                    isCh1
+                    savedStudy
                       ? "bg-white border-[#C5A059] shadow-md ring-1 ring-[#C5A059]/35"
                       : "surface-card surface-card-hover"
                   }`}
@@ -223,7 +232,11 @@ export default function BookOverviewPage({ params }: BookPageProps) {
                       <span className="text-xs font-mono text-[#855E1B] font-bold tabular-nums">
                         Chapter {chNum}
                       </span>
-                      {isCh1 ? (
+                      {isCompleted ? (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-800 border border-emerald-200">
+                          Completed
+                        </span>
+                      ) : isInProgress ? (
                         <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-50 text-amber-800 border border-amber-200">
                           In Progress
                         </span>
@@ -238,22 +251,32 @@ export default function BookOverviewPage({ params }: BookPageProps) {
                       {book.name} {chNum}
                     </h3>
                     <p className="text-xs text-[#475569] mt-1 line-clamp-2 leading-relaxed">
-                      {isCh1 && book.slug === "philippians"
-                        ? "Paul's Thanksgiving, Gospel Partnership (koinōnia), and settled confidence."
-                        : `Inductive study of ${book.name} chapter ${chNum}.`}
+                      {savedStudy?.interpretations?.mainIdea ||
+                        savedStudy?.keyTakeaway ||
+                        `Inductive study of ${book.name} chapter ${chNum}.`}
                     </p>
                   </div>
 
                   <div className="flex items-center gap-2 pt-3 border-t border-black/8">
                     <Button
                       href={`/study/${book.slug}/${chNum}`}
-                      variant={isCh1 ? "primary" : "soft"}
+                      variant={savedStudy ? "primary" : "soft"}
                       size="sm"
                       fullWidth
                       hasTrailingIcon
                     >
-                      <span>{isCh1 ? "Resume Study" : "Start Study"}</span>
-                      <ArrowRightIcon className={`w-3.5 h-3.5 ${isCh1 ? "text-[#F3E5AB]" : "text-[#855E1B]"}`} />
+                      <span>
+                        {isCompleted
+                          ? "Review Study"
+                          : isInProgress
+                          ? "Resume Study"
+                          : "Start Study"}
+                      </span>
+                      <ArrowRightIcon
+                        className={`w-3.5 h-3.5 ${
+                          savedStudy ? "text-[#F3E5AB]" : "text-[#855E1B]"
+                        }`}
+                      />
                     </Button>
                   </div>
                 </div>
